@@ -24,9 +24,8 @@ dist/
 build/
 *.egg-info/
 
-# --- Simulator Binaries & Unity Builds ---
-# The Term 2 Unity simulator build contains large binaries (>100MB) that exceed GitHub limits.
-image_processing/term2_sim_windows/
+# --- Simulator Binaries ---
+# Gazebo worlds and ROS 2 source are tracked; local simulator binaries are not.
 *.exe
 *.dll
 
