@@ -4,6 +4,7 @@ import sys
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
@@ -34,7 +35,11 @@ class GazeboLaneNode(Node):
         self.bridge = CvBridge()
         self.last_stamp = None
         self.speed_mps = 0.0
-        self.create_subscription(Image, "/camera/image", self.on_image, 1)
+        # Gazebo image sensors publish best-effort sensor data.  The default
+        # reliable profile is incompatible with that publisher and prevents
+        # image callbacks from ever being invoked.
+        self.create_subscription(Image, "/camera/image", self.on_image,
+                                 qos_profile_sensor_data)
         self.create_subscription(Odometry, "/vehicle/odometry", self.on_odom, 10)
         self.cmd_pub = self.create_publisher(Twist, "/cmd_vel", 10)
         self.get_logger().info("Gazebo lane controller ready: /camera/image -> /cmd_vel")
