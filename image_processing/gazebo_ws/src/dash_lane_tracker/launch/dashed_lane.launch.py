@@ -26,9 +26,11 @@ def generate_launch_description():
             launch_arguments={"gz_args": f"-r -s --headless-rendering {world}"}.items(),
             condition=IfCondition(headless)),
         Node(package="ros_gz_bridge", executable="parameter_bridge",
-             arguments=["/camera/image@sensor_msgs/msg/Image@gz.msgs.Image",
-                        "/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist",
-                        "/vehicle/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"],
-             remappings=[("/camera/image", "/camera/image_raw")]),
+             arguments=["/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist",
+                        "/vehicle/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"]),
+        # Camera transport is unidirectional.  ros_gz_image avoids an
+        # unnecessary reverse image bridge and uses image_transport QoS.
+        Node(package="ros_gz_image", executable="image_bridge",
+             arguments=["/camera/image"]),
         Node(package="dash_lane_tracker", executable="gazebo_lane_node", output="screen"),
     ])

@@ -34,10 +34,10 @@ class GazeboLaneNode(Node):
         self.bridge = CvBridge()
         self.last_stamp = None
         self.speed_mps = 0.0
-        self.create_subscription(Image, "/camera/image_raw", self.on_image, 1)
+        self.create_subscription(Image, "/camera/image", self.on_image, 1)
         self.create_subscription(Odometry, "/vehicle/odometry", self.on_odom, 10)
         self.cmd_pub = self.create_publisher(Twist, "/cmd_vel", 10)
-        self.get_logger().info("Gazebo lane controller ready: /camera/image_raw -> /cmd_vel")
+        self.get_logger().info("Gazebo lane controller ready: /camera/image -> /cmd_vel")
 
     def on_odom(self, msg):
         self.speed_mps = msg.twist.twist.linear.x

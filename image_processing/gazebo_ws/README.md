@@ -51,8 +51,8 @@ For a server-only validation run, append `headless:=true`. A graphical Docker
 run additionally needs your normal X11/Wayland display-forwarding setup; the
 headless option requires neither display forwarding nor a GPU.
 
-Gazebo publishes its RGB camera at `/camera/image`; the launch file bridges it
-to ROS `/camera/image_raw`. The controller publishes `geometry_msgs/Twist` to
+Gazebo publishes its RGB camera at `/camera/image`; `ros_gz_image` bridges it
+to the ROS topic of the same name. The controller publishes `geometry_msgs/Twist` to
 `/cmd_vel`, which the bridge sends back to the vehicle. Reset the simulation
 and the node resets the OpenCV controller state automatically if it sees a
 large time jump.
