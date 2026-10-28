@@ -10,7 +10,10 @@ from nav_msgs.msg import Odometry
 from cv_bridge import CvBridge
 
 # Keep image-processing code independent of ROS packaging.
-PIPELINE_DIR = Path(__file__).resolve().parents[4] / "python_bridge"
+# Source layout: image_processing/gazebo_ws/src/dash_lane_tracker/
+# dash_lane_tracker/gazebo_lane_node.py.  ``parents[3]`` is
+# ``image_processing`` both from a source checkout and a symlink-install.
+PIPELINE_DIR = Path(__file__).resolve().parents[3] / "python_bridge"
 sys.path.insert(0, str(PIPELINE_DIR))
 from cv_pipeline import LanePipeline  # noqa: E402
 
