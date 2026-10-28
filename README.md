@@ -1,8 +1,81 @@
 # Autonomous Dash Tracker
 
-An image-processing project for detecting lane markings (including dashed
-boundaries) and producing a lane-centering command with OpenCV.
+Autonomous Dash Tracker uses a Gazebo vehicle camera to follow road lanes. The
+simulator provides a straight road with solid edges and dashed boundaries; ROS
+2 transports images and vehicle commands; OpenCV enhances the image and turns
+lane measurements into steering and velocity commands.
 
-The simulator integration is ROS 2 + Gazebo Sim. The Gazebo package, dashed
-test course, camera-equipped vehicle, bridge, and launch instructions are in
-[image_processing/gazebo_ws](image_processing/gazebo_ws/README.md).
+## Outcome
+
+- Gazebo road, camera-equipped vehicle, and differential-drive control.
+- ROS 2 camera, odometry, and `/cmd_vel` interfaces.
+- Day/night/fog image enhancement, polynomial lane fitting, PID steering, and
+  safe fallback when lane evidence disappears.
+- A foundation for future marking semantics: solid lines prohibit overtaking;
+  dashed lines may permit it after a separate safety check.
+
+The project does not perform overtaking yet. That requires Mehmet's marking
+segmentation and a later traffic-safety policy.
+
+## Architecture
+
+```text
+Gazebo camera -> /camera/image (Gazebo Transport)
+  -> ros_gz_image -> /camera/image (ROS Image)
+  -> OpenCV pipeline -> /cmd_vel (ROS Twist)
+  -> ros_gz_bridge -> Gazebo differential-drive vehicle
+```
+
+## Technology
+
+| Area | Technology |
+| --- | --- |
+| Middleware | ROS 2 Jazzy |
+| Simulator | Gazebo Harmonic |
+| Integration | `ros_gz_sim`, `ros_gz_bridge`, `ros_gz_image` |
+| Vision | Python, OpenCV, NumPy, `cv_bridge` |
+| Build | colcon |
+| Host setup | Docker / Ubuntu 24.04 ROS image |
+
+## Setup on CachyOS / Arch
+
+Build the supplied ROS/Gazebo environment once from the repository root:
+
+```bash
+docker build -t autonomous-dash-sim image_processing/gazebo_ws
+docker run --rm -it --net=host -v "$PWD:/workspace" autonomous-dash-sim bash
+```
+
+Inside the container:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd /workspace/image_processing/gazebo_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch dash_lane_tracker dashed_lane.launch.py
+```
+
+Use `headless:=true` after the launch command for a server-only run. The Docker
+image provides ROS 2, Gazebo, colcon, OpenCV, `cv_bridge`, and `ros_gz`.
+
+## Verification and observability
+
+```bash
+ros2 topic list
+ros2 topic hz /camera/image
+ros2 topic echo /cmd_vel
+ros2 topic echo /vehicle/odometry
+```
+
+For offline Python verification:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r image_processing/python_bridge/requirements.txt
+.venv/bin/python -m unittest discover -s image_processing/python_bridge/tests -v
+.venv/bin/python image_processing/python_bridge/bench_pipeline.py --n 200
+```
+
+Further simulator details are in [image_processing/gazebo_ws](image_processing/gazebo_ws/README.md).
+Yakup/Mehmet responsibilities are in [Mehmet handover](Mehmet_Handover.md).
