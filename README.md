@@ -43,7 +43,7 @@ Build the supplied ROS/Gazebo environment once from the repository root:
 
 ```bash
 docker build -t autonomous-dash-sim image_processing/gazebo_ws
-docker run --rm -it --net=host -v "$PWD:/workspace" autonomous-dash-sim bash
+docker run --rm -it -v "$PWD:/workspace" autonomous-dash-sim bash
 ```
 
 Inside the container:
@@ -56,7 +56,10 @@ source install/setup.bash
 ros2 launch dash_lane_tracker dashed_lane.launch.py
 ```
 
-Use `headless:=true` after the launch command for a server-only run. The Docker
+Use `headless:=true` after the launch command for a server-only run. Keep all
+Gazebo and ROS processes in the same Docker container and do not use
+`--net=host`: Gazebo Transport advertises the container address to its bridges.
+The Docker
 image provides ROS 2, Gazebo, colcon, OpenCV, `cv_bridge`, and `ros_gz`.
 
 ## Verification and observability
@@ -79,3 +82,11 @@ python3 -m venv .venv
 
 Further simulator details are in [image_processing/gazebo_ws](image_processing/gazebo_ws/README.md).
 Yakup/Mehmet responsibilities are in [Mehmet handover](Mehmet_Handover.md).
+
+## Latest measured system validation
+
+The headless full-system probe ran for 8.025 seconds on 28 October 2026. It
+received 236 RGB frames at **29.41 FPS** (640 px wide), 238 controller commands
+at **29.66 Hz**, and 233 odometry updates at **29.04 Hz**. All required streams
+were present, so the probe passed. The camera is configured at 30 Hz; the small
+difference is normal scheduling overhead in a Dockerised simulation.

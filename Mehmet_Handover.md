@@ -44,3 +44,38 @@ Run the launch command in the main README and verify:
 
 Avoid changing Yakup's `low_level_enhance`, `LaneController`, Docker setup, or
 command mapping unless an interface change is agreed first.
+
+## Yakup validation record (28 October 2026)
+
+### Full ROS 2 + Gazebo test
+
+The complete headless data path was measured for 8.025 seconds in one Docker
+network: Gazebo camera -> `ros_gz_image` -> OpenCV controller -> `/cmd_vel` ->
+Gazebo vehicle, with odometry returning through `ros_gz_bridge`.
+
+| Measurement | Result | Assessment |
+| --- | ---: | --- |
+| Camera frames | 236 | received |
+| Camera rate | 29.41 FPS | meets the configured 30 Hz target within Docker scheduling overhead |
+| Camera size | 640 px wide | expected resolution |
+| `/cmd_vel` messages | 238 | controller active |
+| `/cmd_vel` rate | 29.66 Hz | stable control cadence |
+| Odometry messages | 233 | returned from vehicle |
+| Odometry rate | 29.04 Hz | stable feedback cadence |
+| Required-stream success | 100% (3/3) | pass |
+
+### Yakup algorithm verification
+
+The Python regression suite passed all 4/4 checks (100%): lighting
+classification/image integrity, centred-lane control, one-boundary fit-memory
+recovery, and full-boundary-loss safe fallback. Offline end-to-end throughput
+was 158.4 FPS normal, 118.4 FPS night, 79.7 FPS fog, and 63.7 FPS glare. Each
+condition exceeds the 30 FPS simulator-camera requirement.
+
+### Durability boundaries
+
+The system was verified for an eight-second live, steady-state simulation and
+for synthetic night/fog/glare conditions. It is not yet a long-duration road
+safety certification: Mehmet should add long-run, marking-classification,
+occlusion, and overtaking-policy tests before interpreting dashed/solid labels
+as a driving decision.

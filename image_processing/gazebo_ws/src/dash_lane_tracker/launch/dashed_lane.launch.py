@@ -1,5 +1,5 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, SetEnvironmentVariable
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -20,15 +20,23 @@ def generate_launch_description():
             "headless", default_value="false",
             description="Run only the Gazebo server; useful for automated checks."),
         ExecuteProcess(cmd=["gz", "sim", "-r", str(world)], output="screen",
+                       additional_env={"GZ_PARTITION": "autonomous_dash_tracker"},
                        condition=UnlessCondition(headless)),
         ExecuteProcess(cmd=["gz", "sim", "-r", "-s", "--headless-rendering", str(world)],
-                       output="screen", condition=IfCondition(headless)),
-        Node(package="ros_gz_bridge", executable="parameter_bridge",
-             arguments=["/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist",
-                        "/vehicle/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"]),
-        # Camera transport is unidirectional.  ros_gz_image avoids an
-        # unnecessary reverse image bridge and uses image_transport QoS.
-        Node(package="ros_gz_image", executable="image_bridge",
-             arguments=["/camera/image"]),
-        Node(package="dash_lane_tracker", executable="gazebo_lane_node", output="screen"),
+                       output="screen", additional_env={"GZ_PARTITION": "autonomous_dash_tracker"},
+                       condition=IfCondition(headless)),
+        # The image bridge must start after the Gazebo renderer has advertised
+        # the camera topic; otherwise it misses the initial transport discovery
+        # in headless Docker runs.
+        TimerAction(period=12.0, actions=[
+            Node(package="ros_gz_bridge", executable="parameter_bridge",
+                 arguments=["/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist",
+                            "/vehicle/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"],
+                 additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
+            Node(package="ros_gz_image", executable="image_bridge",
+                 arguments=["/camera/image"],
+                 additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
+            Node(package="dash_lane_tracker", executable="gazebo_lane_node", output="screen",
+                 additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
+        ]),
     ])

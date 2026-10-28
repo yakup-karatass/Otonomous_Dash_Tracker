@@ -39,13 +39,15 @@ working tree as the container workspace:
 ```bash
 cd image_processing/gazebo_ws
 docker build -t autonomous-dash-sim .
-docker run --rm -it --net=host \
+docker run --rm -it \
   -v "$PWD/../..:/workspace" autonomous-dash-sim bash
 colcon build --symlink-install
 source install/setup.bash
 ros2 launch dash_lane_tracker dashed_lane.launch.py
 ```
 
+Keep all simulation processes in this one container; do not add `--net=host`,
+because Gazebo Transport advertises the container address to its ROS bridges.
 The last command opens Gazebo's GUI when the container can access your display.
 For a server-only validation run, append `headless:=true`. A graphical Docker
 run additionally needs your normal X11/Wayland display-forwarding setup; the
