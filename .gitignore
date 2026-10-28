@@ -28,18 +28,12 @@ build/
 image_processing/gazebo_ws/build/
 image_processing/gazebo_ws/install/
 image_processing/gazebo_ws/log/
+image_processing/gazebo_ws/.ros/
 
 # --- Simulator Binaries ---
 # Gazebo worlds and ROS 2 source are tracked; local simulator binaries are not.
 *.exe
 *.dll
-
-# --- MATLAB Working & Autosave Files ---
-*.asv
-*.m~
-slprj/
-*.mex*
-.matlab/
 
 # --- Operating System Files ---
 .DS_Store
