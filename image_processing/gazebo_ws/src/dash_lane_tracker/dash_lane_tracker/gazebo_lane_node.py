@@ -10,10 +10,16 @@ from nav_msgs.msg import Odometry
 from cv_bridge import CvBridge
 
 # Keep image-processing code independent of ROS packaging.
-# Source layout: image_processing/gazebo_ws/src/dash_lane_tracker/
-# dash_lane_tracker/gazebo_lane_node.py.  ``parents[3]`` is
-# ``image_processing`` both from a source checkout and a symlink-install.
-PIPELINE_DIR = Path(__file__).resolve().parents[3] / "python_bridge"
+# The executable can be imported from the source tree or from colcon's
+# ``build/`` directory when using ``--symlink-install``.  Locate the shared
+# pipeline by its directory name rather than relying on a fixed parent depth.
+PIPELINE_DIR = next(
+    (parent / "python_bridge" for parent in Path(__file__).resolve().parents
+     if (parent / "python_bridge" / "cv_pipeline.py").is_file()),
+    None,
+)
+if PIPELINE_DIR is None:
+    raise RuntimeError("Could not locate image_processing/python_bridge/cv_pipeline.py")
 sys.path.insert(0, str(PIPELINE_DIR))
 from cv_pipeline import LanePipeline  # noqa: E402
 

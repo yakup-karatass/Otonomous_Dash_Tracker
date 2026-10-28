@@ -30,6 +30,27 @@ source install/setup.bash
 ros2 launch dash_lane_tracker dashed_lane.launch.py
 ```
 
+### CachyOS / Arch host via Docker
+
+The host distribution does not package a supported ROS 2 stack in its enabled
+repositories. Build the supplied Ubuntu 24.04 environment once, then use the
+working tree as the container workspace:
+
+```bash
+cd image_processing/gazebo_ws
+docker build -t autonomous-dash-sim .
+docker run --rm -it --net=host \
+  -v "$PWD/../..:/workspace" autonomous-dash-sim bash
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch dash_lane_tracker dashed_lane.launch.py
+```
+
+The last command opens Gazebo's GUI when the container can access your display.
+For a server-only validation run, append `headless:=true`. A graphical Docker
+run additionally needs your normal X11/Wayland display-forwarding setup; the
+headless option requires neither display forwarding nor a GPU.
+
 Gazebo publishes its RGB camera at `/camera/image`; the launch file bridges it
 to ROS `/camera/image_raw`. The controller publishes `geometry_msgs/Twist` to
 `/cmd_vel`, which the bridge sends back to the vehicle. Reset the simulation

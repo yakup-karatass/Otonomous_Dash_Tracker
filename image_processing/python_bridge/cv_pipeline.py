@@ -1,5 +1,5 @@
 """
-cv_pipeline.py  --  OpenCV / NumPy replacement for the old MATLAB pipeline.
+cv_pipeline.py  --  OpenCV / NumPy lane-processing pipeline.
 
 Stages (same as the former process_frame_pipeline.m):
   1 ipm_transform        frame -> bird's-eye view (homography)

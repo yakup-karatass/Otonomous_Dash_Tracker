@@ -24,6 +24,11 @@ dist/
 build/
 *.egg-info/
 
+# --- ROS 2 / colcon workspace artifacts ---
+image_processing/gazebo_ws/build/
+image_processing/gazebo_ws/install/
+image_processing/gazebo_ws/log/
+
 # --- Simulator Binaries ---
 # Gazebo worlds and ROS 2 source are tracked; local simulator binaries are not.
 *.exe
