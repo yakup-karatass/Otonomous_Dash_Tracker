@@ -44,9 +44,10 @@ def ipm_transform(frame):
 
 @lru_cache(maxsize=4)
 def _ipm_matrix(h, w):
+    # Sırasıyla: Sol Alt, Sağ Alt, Sağ Üst, Sol Üst
     src = np.float32([
-        [0.047 * w, 1.000 * h], [0.953 * w, 1.000 * h],
-        [0.641 * w, 0.488 * h], [0.359 * w, 0.488 * h],
+        [0.00 * w, 0.25 * h], [1.00 * w, 0.25 * h],
+        [0.66 * w, 0.15 * h], [0.34 * w, 0.15 * h],
     ])
     dst = np.float32([[160, BEV_H], [480, BEV_H], [480, 0], [160, 0]])
     return cv2.getPerspectiveTransform(src, dst)
@@ -156,7 +157,29 @@ def lane_extraction(img, cond="day"):
             xl = int(xx[in_l].mean()); covered += 1
         if in_r.sum() > minpix:
             xr = int(xx[in_r].mean())
-    lane_type = "Solid" if covered >= 0.8 * n_win else "Dashed"
+            
+    # --- YENİ EKLENEN ZAMANSAL KANIT (TEMPORAL EVIDENCE) KODU ---
+    # Fonksiyonun kendi üzerinde bir hafıza listesi oluştur (yoksa)
+    if not hasattr(lane_extraction, 'type_history'):
+        lane_extraction.type_history = []
+        
+    # Sadece bu anlık karedeki durum
+    current_type = "Solid" if covered >= 0.8 * n_win else "Dashed"
+    
+    # Hafızaya ekle ve boyutu 15 karede (0.5 saniye) sabit tut
+    lane_extraction.type_history.append(current_type)
+    if len(lane_extraction.type_history) > 15:
+        lane_extraction.type_history.pop(0)
+        
+    # Karar mekanizması: Eğer son 15 karenin içinde %30'dan fazla "Solid" varsa, 
+    # bu şerit muhtemelen hala düzdür (ufak tefek kopmalar veya kısa kesiklikler yoksayılır).
+    solid_count = lane_extraction.type_history.count("Solid")
+    if solid_count >= len(lane_extraction.type_history) * 0.3:
+        lane_type = "Solid"
+    else:
+        lane_type = "Dashed"
+    # -------------------------------------------------------------
+
     return xx[L], yy[L], xx[R], yy[R], lane_type, mask
 
 
@@ -298,23 +321,40 @@ class LaneController:
 # ==========================================================================
 def hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem):
     out = frame_rgb.copy()
+    
+    # 1. Maskeyi ekrana bindir (Mavi tonunda)
+    if 'mask' in telem and telem['mask'] is not None:
+        mask_bev = np.zeros((360, 640), dtype=np.uint8)
+        mask_bev[telem['mask']] = 255
+        mask_cam = cv2.warpPerspective(mask_bev, M, (out.shape[1], out.shape[0]), flags=cv2.WARP_INVERSE_MAP) > 0
+        out[mask_cam, 0] = 255  # Maske piksellerini mavi yap
+
+    # 2. Şerit sınırlarını (boundaries) ve koridoru çiz
     if len(ly) > 15 and len(ry) > 15:
-        ys = np.arange(BEV_H, dtype=np.float64)
+        ys = np.arange(360, dtype=np.float64)
         pl = np.polyfit(ly.astype(np.float64), lx.astype(np.float64), 2)
         pr = np.polyfit(ry.astype(np.float64), rx.astype(np.float64), 2)
         poly = np.vstack([np.c_[np.polyval(pl, ys), ys],
                           np.c_[np.polyval(pr, ys), ys][::-1]]).astype(np.int32)
-        corridor = np.zeros((BEV_H, BEV_W), np.uint8)
+        corridor = np.zeros((360, 640), np.uint8)
         cv2.fillPoly(corridor, [poly], 255)
+        
+        # Sınır çizgilerini kırmızı ile vurgula
+        cv2.polylines(corridor, [poly], True, 150, 4)
+        
         back = cv2.warpPerspective(corridor, M, (out.shape[1], out.shape[0]),
                                    flags=cv2.WARP_INVERSE_MAP) > 0
         g = out[..., 1].astype(np.float32)
         g[back] = np.minimum(255, g[back] * 0.5 + 120)
         out[..., 1] = g.astype(np.uint8)
-    txt = (f"{telem['condition']} | steer {telem['steer']:+.2f} | thr {telem['throttle']:.2f}"
+        
+    # 3. Metin bilgisini (HUD Text) çizgi tipi (lane_type) ile güncelle
+    l_type = telem.get('lane_type', 'Unknown')
+    txt = (f"{telem['condition']} | Type: {l_type} | steer {telem['steer']:+.2f} | thr {telem['throttle']:.2f}"
            f" | R {telem['radius']:.0f}m | off {telem['offset']:+.2f}m")
     cv2.rectangle(out, (0, 0), (out.shape[1], 14), (0, 0, 0), -1)
     cv2.putText(out, txt, (2, 10), cv2.FONT_HERSHEY_SIMPLEX, 0.32, (255, 255, 255), 1, cv2.LINE_AA)
+    
     return out
 
 
@@ -334,11 +374,17 @@ class LanePipeline:
         t0 = time.perf_counter()
         bev, M = ipm_transform(frame_rgb)
         enh, cond = low_level_enhance(bev)
-        lx, ly, rx, ry, _lane_type, _ = lane_extraction(enh, cond=cond)
+        
+        # YENİ: _lane_type ve _ yerine değişkenleri yakalıyoruz
+        lx, ly, rx, ry, lane_type, mask = lane_extraction(enh, cond=cond)
+        
         steer, thr, radius, offset, info = self.ctrl.update(
             lx, ly, rx, ry, dt, bev.shape[:2], speed=speed, target_speed=20.0)
+            
         if self.show_debug:
-            telem = dict(condition=cond, steer=steer, throttle=thr, radius=radius, offset=offset)
+            # YENİ: lane_type ve mask değerlerini telem sözlüğüne ekliyoruz
+            telem = dict(condition=cond, steer=steer, throttle=thr, radius=radius, 
+                         offset=offset, lane_type=lane_type, mask=mask)
             vis = hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem)
             cv2.imshow("lane debug", cv2.cvtColor(vis, cv2.COLOR_RGB2BGR))
             cv2.waitKey(1)

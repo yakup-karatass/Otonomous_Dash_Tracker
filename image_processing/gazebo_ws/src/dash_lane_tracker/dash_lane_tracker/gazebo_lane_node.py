@@ -31,7 +31,7 @@ class GazeboLaneNode(Node):
         self.declare_parameter("cruise_speed_mps", 2.5)
         self.declare_parameter("steering_gain", 1.25)
         self.declare_parameter("steering_sign", -1.0)
-        self.pipeline = LanePipeline(show_debug=False)
+        self.pipeline = LanePipeline(show_debug=True)
         self.bridge = CvBridge()
         self.last_stamp = None
         self.speed_mps = 0.0
@@ -67,7 +67,7 @@ class GazeboLaneNode(Node):
         cmd = Twist()
         cmd.linear.x = max(0.35, float(self.get_parameter("cruise_speed_mps").value) * (0.25 + 0.75 * throttle))
         cmd.angular.z = float(self.get_parameter("steering_sign").value) * float(self.get_parameter("steering_gain").value) * steer
-        self.cmd_pub.publish(cmd)
+        #self.cmd_pub.publish(cmd)
         self.get_logger().debug(f"{condition} off={offset:+.2f}m R={radius:.0f}m {ms:.1f}ms")
 
 
