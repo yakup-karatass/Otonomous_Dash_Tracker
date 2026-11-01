@@ -1,6 +1,7 @@
 """ROS 2 adapter: Gazebo RGB camera -> OpenCV lane pipeline -> Twist command."""
 from pathlib import Path
 import sys
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -31,9 +32,13 @@ class GazeboLaneNode(Node):
         self.declare_parameter("cruise_speed_mps", 2.5)
         self.declare_parameter("steering_gain", 1.25)
         self.declare_parameter("steering_sign", -1.0)
-        self.pipeline = LanePipeline(show_debug=True)
+        self.declare_parameter("straight_test_mode", True)
+        self.declare_parameter("straight_speed_mps", 0.6)
+        self.declare_parameter("show_debug", False)
+        self.pipeline = LanePipeline(show_debug=self.get_parameter("show_debug").value)
         self.bridge = CvBridge()
         self.last_stamp = None
+        self.last_image_wall_time = None
         self.speed_mps = 0.0
         # Gazebo image sensors publish best-effort sensor data.  The default
         # reliable profile is incompatible with that publisher and prevents
@@ -42,12 +47,16 @@ class GazeboLaneNode(Node):
                                  qos_profile_sensor_data)
         self.create_subscription(Odometry, "/vehicle/odometry", self.on_odom, 10)
         self.cmd_pub = self.create_publisher(Twist, "/cmd_vel", 10)
-        self.get_logger().info("Gazebo lane controller ready: /camera/image -> /cmd_vel")
+        self.create_timer(0.1, self.image_watchdog)
+        self.get_logger().info(
+            "Gazebo controller ready: /camera/image -> /cmd_vel "
+            "(straight_test_mode=%s)" % self.get_parameter("straight_test_mode").value)
 
     def on_odom(self, msg):
         self.speed_mps = msg.twist.twist.linear.x
 
     def on_image(self, msg):
+        self.last_image_wall_time = time.monotonic()
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if self.last_stamp is None:
             dt = 0.05
@@ -65,10 +74,31 @@ class GazeboLaneNode(Node):
             self.get_logger().error(f"frame processing failed: {exc}")
             return
         cmd = Twist()
-        cmd.linear.x = max(0.35, float(self.get_parameter("cruise_speed_mps").value) * (0.25 + 0.75 * throttle))
-        cmd.angular.z = float(self.get_parameter("steering_sign").value) * float(self.get_parameter("steering_gain").value) * steer
-        #self.cmd_pub.publish(cmd)
+        if self.get_parameter("straight_test_mode").value:
+            # Yakup's temporary vehicle/camera calibration phase: keep a
+            # deliberately low speed and do not apply lane steering.
+            cmd.linear.x = float(self.get_parameter("straight_speed_mps").value)
+            cmd.angular.z = 0.0
+        else:
+            cmd.linear.x = max(
+                0.35,
+                float(self.get_parameter("cruise_speed_mps").value) * (0.25 + 0.75 * throttle),
+            )
+            cmd.angular.z = (
+                float(self.get_parameter("steering_sign").value)
+                * float(self.get_parameter("steering_gain").value)
+                * steer
+            )
+        self.cmd_pub.publish(cmd)
         self.get_logger().debug(f"{condition} off={offset:+.2f}m R={radius:.0f}m {ms:.1f}ms")
+
+    def image_watchdog(self):
+        """Stop the vehicle if camera frames stop arriving."""
+        if self.last_image_wall_time is None:
+            return
+        age = time.monotonic() - self.last_image_wall_time
+        if age > 0.5:
+            self.cmd_pub.publish(Twist())
 
 
 def main():

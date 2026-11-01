@@ -79,3 +79,29 @@ for synthetic night/fog/glare conditions. It is not yet a long-duration road
 safety certification: Mehmet should add long-run, marking-classification,
 occlusion, and overtaking-policy tests before interpreting dashed/solid labels
 as a driving decision.
+
+## Yakup implementation update (1 November 2026)
+
+Mehmet's `e0e9894` IPM/HUD changes have been included. Yakup's follow-up
+simulation work scales the vehicle to approximately passenger-car dimensions,
+adds four wheels, raises the camera, and adds a low-speed straight test mode.
+The launch exposes `straight_test_mode`, `straight_speed_mps`, and `show_debug`;
+normal lane-controller output remains available by setting
+`straight_test_mode:=false`. ROS/Gazebo command and odometry bridges now use
+their correct one-way directions. A camera watchdog publishes a zero command
+when frames stop arriving.
+
+The simulator was run visibly on Yakup's desktop with software rendering at
+320x180. During a 30.088-second live probe it delivered 770 camera frames
+(25.59 FPS), 590 commands (19.61 Hz), and 748 odometry messages (24.86 Hz).
+The separate 20-second motion check observed 0.6 m/s commanded and measured
+speed, zero commanded angular velocity, maximum measured yaw rate of
+3.21e-7 rad/s, and about 10.63 m forward travel. The four Yakup regression
+tests passed. These figures describe this GUI/software-rendered run; they are
+not a durability or road-safety certification.
+
+The camera image visibly contains the lane markings, but the current normalized
+IPM trapezoid still needs calibration against the raised camera view. In
+particular, confirm the bird's-eye image covers the road rather than sky and
+that the lane mask follows each marking before using segmentation labels for
+driving decisions. This remains Mehmet's IPM/segmentation acceptance work.

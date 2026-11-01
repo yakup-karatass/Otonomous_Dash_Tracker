@@ -90,3 +90,19 @@ received 236 RGB frames at **29.41 FPS** (640 px wide), 238 controller commands
 at **29.66 Hz**, and 233 odometry updates at **29.04 Hz**. All required streams
 were present, so the probe passed. The camera is configured at 30 Hz; the small
 difference is normal scheduling overhead in a Dockerised simulation.
+
+### Current desktop run (1 November 2026)
+
+After the four-wheel vehicle, raised camera, and straight test mode updates,
+Gazebo was opened on the desktop using software rendering at 320x180. Over a
+30.088-second ROS probe, the camera delivered 770 frames (**25.59 FPS**),
+`/cmd_vel` delivered 590 messages (**19.61 Hz**), and odometry delivered 748
+messages (**24.86 Hz**). All three streams passed. A separate 20-second motion
+check measured the configured 0.6 m/s speed, zero commanded steering, and
+maximum odometry yaw rate of 3.21e-7 rad/s while the vehicle travelled about
+10.63 m forward. All 4 Yakup regression tests passed.
+
+These are measurements from this GUI/software-rendered run, not a long-duration
+durability or road-safety claim. The camera view shows the markings; Mehmet
+still needs to calibrate the IPM trapezoid and verify the bird's-eye mask and
+solid/dashed labels. See [Mehmet handover](Mehmet_Handover.md) for details.
