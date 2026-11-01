@@ -18,9 +18,33 @@ separate safety decision.
 
 ## Mehmet's remaining work
 
-1. **Marking classification:** verify and improve `lane_extraction` solid-versus-dashed labels with temporal evidence—not a single missing segment.
-2. **Segmentation validation:** validate the current calibrated BEV mask over lighting changes, partial occlusion, and changed camera positions. Recalibrate only when the camera or road geometry changes.
-3. **Overtaking policy:** make it a separate node. Require confirmed dashed markings plus clearance/safety evidence; marking type alone must never initiate a manoeuvre.
+Yakup made a preliminary IPM crop adjustment and checked it against the current
+straight Gazebo world. Treat that as an integration calibration for this
+specific camera and scene, not as Mehmet's completed IPM deliverable. Mehmet
+owns the final calibration and perception validation described below.
+
+1. **IPM calibration:** review `ipm_transform` and its four source points using
+   current Gazebo camera frames. Make sure the warp covers the intended road
+   region, excludes sky and invalid borders, and maps both lane boundaries
+   consistently into the 640x360 BEV image. Document the calibration and test
+   it at the supported camera resolutions and after camera-pose changes.
+2. **Lane segmentation:** verify and improve `lane_extraction` so its output
+   follows both dashed center-lane boundaries through distance and dash gaps.
+   Preserve the optional road-support and expected-lane-width inputs used by
+   the current Gazebo integration, or coordinate an interface change first.
+3. **Marking classification:** implement and validate stable `Solid` versus
+   `Dashed` labels with temporal evidence. A single missing dash must not
+   switch the classification. The current label heuristic is provisional.
+4. **Processing visualization:** review the existing four-panel debug window
+   (camera, BEV, enhanced image, final mask/status). Improve boundary overlays,
+   marking labels, and confidence indicators if they help inspect segmentation.
+5. **Perception test coverage:** add recorded-frame or synthetic tests for
+   perspective calibration, both boundary detections, dash gaps, glare,
+   low-light, fog, and partial occlusion. Confirm blank warp padding and bright
+   sky cannot be classified as lane paint.
+6. **Future overtaking policy:** keep this in a separate node. Require confirmed
+   dashed markings plus clearance and safety evidence; marking type alone must
+   never initiate a manoeuvre.
 
 ## Stable interfaces
 
@@ -28,7 +52,7 @@ separate safety decision.
 | --- | --- |
 | Camera | RGB `sensor_msgs/Image` on `/camera/image` |
 | Enhancement | `low_level_enhance(bev_rgb) -> enhanced_rgb, condition` |
-| Segmentation | `lane_extraction(image, condition) -> lx, ly, rx, ry, lane_type, mask` |
+| Segmentation | `lane_extraction(image, condition, road_support=None, expected_lane_width_px=None) -> lx, ly, rx, ry, lane_type, mask` |
 | Controller input | Boundary pixels in the 640x360 BEV frame |
 | Vehicle command | `geometry_msgs/Twist` on `/cmd_vel` |
 
@@ -37,13 +61,15 @@ separate safety decision.
 Run the launch command in the main README and verify:
 
 - `/camera/image` publishes near 30 Hz.
+- IPM warp covers the road and keeps both boundaries stable in BEV over many frames.
 - Mask and labels follow the actual road markings over many frames.
 - Solid and dashed labels remain stable through night, fog, glare, and brief occlusion.
 - Vehicle offset falls after a perturbation; `/cmd_vel` stays bounded.
 - Camera/segmentation loss publishes zero velocity after the marking-loss debounce.
 
-Avoid changing Yakup's `low_level_enhance`, controller geometry, Docker setup,
-or `/cmd_vel` interface unless an interface change is agreed first.
+Avoid changing Yakup's `low_level_enhance`, lane-width controller geometry,
+Docker setup, or `/cmd_vel` interface unless an interface change is agreed
+first. IPM calibration and segmentation are Mehmet's tasks.
 
 ## Yakup validation record (28 October 2026)
 
@@ -100,7 +126,9 @@ speed, zero commanded angular velocity, maximum measured yaw rate of
 tests passed. These figures describe this GUI/software-rendered run; they are
 not a durability or road-safety certification.
 
-The camera image and calibrated BEV now show the two dashed lane boundaries.
+The camera image and the preliminary BEV crop show the two dashed lane
+boundaries for the current Gazebo world. Mehmet still owns the final IPM
+calibration and must validate its boundaries and masks across supported views.
 The implementation also rejects black warp padding, requires lane-pair
 evidence or source-camera paint for motion, and uses a zero-speed stop after
 marking loss. The near-end test stopped at about x=43.27 m and held zero speed

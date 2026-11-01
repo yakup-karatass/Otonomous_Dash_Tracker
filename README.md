@@ -106,10 +106,11 @@ maximum odometry yaw rate of 3.21e-7 rad/s while the vehicle travelled about
 10.63 m forward. All 4 Yakup regression tests passed.
 
 These are measurements from this GUI/software-rendered run, not a long-duration
-durability or road-safety claim. The current camera trapezoid and center-lane
-pair are calibrated for this Gazebo camera. Mehmet's remaining work is stable
-solid/dashed semantic classification and any adaptation needed for a different
-camera or road geometry. See [Mehmet handover](Mehmet_Handover.md).
+durability or road-safety claim. Yakup made a preliminary IPM crop adjustment
+for the current Gazebo scene. Mehmet still owns final IPM calibration and
+validation, lane segmentation, and stable solid/dashed classification. Do not
+assume the preliminary warp is verified for changed camera poses or
+resolutions. See [Mehmet handover](Mehmet_Handover.md) for the work plan.
 
 The current desktop scenario uses three equal 8 m road sections, two dashed
 divider paths, two continuous outer borders, and a 100 m asphalt road. The
@@ -134,3 +135,6 @@ The end-stop coordinate depends on what the camera can see, so the car can
 stop before the asphalt's geometric edge. The test measured that behavior for
 the current camera pose and road. It does not establish long-run durability or
 real-vehicle safety.
+
+Yakup's chronological project log and current handoff point are in
+[session.md](session.md).
