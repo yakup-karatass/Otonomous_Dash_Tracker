@@ -69,6 +69,14 @@ interfaces are retained for end-to-end operation but are not changed by the
 Yakup test suite. The controller safely holds recent lane fits during a short
 segmentation dropout and reduces its throttle when neither boundary is found.
 
+## Vehicle wheel motion
+
+The wheel axes are expressed in the vehicle frame and the front wheels use
+separate Ackermann steering joints. Gazebo's Ackermann system consumes the
+existing `/cmd_vel` command. The root cause, geometry, tire-contact settings,
+combined-slip friction-circle equations, and two ROS 2 integration alternatives
+are documented in [VEHICLE_PHYSICS.md](VEHICLE_PHYSICS.md).
+
 ## Tuning
 
 `gazebo_lane_node` parameters include `cruise_speed_mps`, `steering_gain`,

@@ -81,6 +81,9 @@ python3 -m venv .venv
 ```
 
 Further simulator details are in [image_processing/gazebo_ws](image_processing/gazebo_ws/README.md).
+Vehicle wheel-axis correction, Ackermann steering, tire-friction model limits,
+and ROS 2 alternatives are documented in
+[VEHICLE_PHYSICS.md](image_processing/gazebo_ws/VEHICLE_PHYSICS.md).
 Yakup/Mehmet responsibilities are in [Mehmet handover](Mehmet_Handover.md).
 
 ## Latest measured system validation
