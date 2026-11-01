@@ -8,19 +8,19 @@ separate safety decision.
 
 ## Completed by Yakup
 
-- Gazebo road, solid edges, dashed boundaries, RGB camera, and differential-drive vehicle.
+- Gazebo road, solid outer borders, two dashed lane-divider paths, RGB camera, and four-wheel Ackermann vehicle.
 - ROS 2 launch, image/odometry/command transport, Docker development environment.
 - Day/night/fog diagnosis, CLAHE enhancement, and lightweight fog dehazing.
 - Polynomial lane fitting, five-frame memory, curvature estimation, PID steering, and speed scheduling.
-- Safe fallback: short lane loss uses retained fit; complete loss commands slow movement.
-- Python tests for enhancement, centred control, one-boundary dropout, and total-loss fallback.
+- Safe fallback: short lane loss uses retained fit; sustained marking loss commands zero velocity.
+- Python tests for enhancement, lane centering, marking visibility, steering geometry, and stop behavior.
+- Four-stage debug window for camera, BEV, enhanced image, and final segmentation/status.
 
 ## Mehmet's remaining work
 
-1. **IPM calibration:** own `ipm_transform` and calibrate its source trapezoid from real Gazebo camera frames.
-2. **Segmentation and marking classification:** own `lane_extraction`. It must return `(lx, ly, rx, ry, lane_type, mask)` and classify `Solid` vs `Dashed` with temporal evidence—not a single missing segment.
-3. **Debug visualization:** own `hud_overlay`; show the mask, boundaries, corridor, marking type, offset, and commands.
-4. **Future overtaking policy:** make it a separate node. Require confirmed dashed markings plus clearance/safety evidence; marking type alone must never initiate a manoeuvre.
+1. **Marking classification:** verify and improve `lane_extraction` solid-versus-dashed labels with temporal evidence—not a single missing segment.
+2. **Segmentation validation:** validate the current calibrated BEV mask over lighting changes, partial occlusion, and changed camera positions. Recalibrate only when the camera or road geometry changes.
+3. **Overtaking policy:** make it a separate node. Require confirmed dashed markings plus clearance/safety evidence; marking type alone must never initiate a manoeuvre.
 
 ## Stable interfaces
 
@@ -40,10 +40,10 @@ Run the launch command in the main README and verify:
 - Mask and labels follow the actual road markings over many frames.
 - Solid and dashed labels remain stable through night, fog, glare, and brief occlusion.
 - Vehicle offset falls after a perturbation; `/cmd_vel` stays bounded.
-- Camera/segmentation loss produces the existing safe, slow fallback.
+- Camera/segmentation loss publishes zero velocity after the marking-loss debounce.
 
-Avoid changing Yakup's `low_level_enhance`, `LaneController`, Docker setup, or
-command mapping unless an interface change is agreed first.
+Avoid changing Yakup's `low_level_enhance`, controller geometry, Docker setup,
+or `/cmd_vel` interface unless an interface change is agreed first.
 
 ## Yakup validation record (28 October 2026)
 
@@ -100,8 +100,22 @@ speed, zero commanded angular velocity, maximum measured yaw rate of
 tests passed. These figures describe this GUI/software-rendered run; they are
 not a durability or road-safety certification.
 
-The camera image visibly contains the lane markings, but the current normalized
-IPM trapezoid still needs calibration against the raised camera view. In
-particular, confirm the bird's-eye image covers the road rather than sky and
-that the lane mask follows each marking before using segmentation labels for
-driving decisions. This remains Mehmet's IPM/segmentation acceptance work.
+The camera image and calibrated BEV now show the two dashed lane boundaries.
+The implementation also rejects black warp padding, requires lane-pair
+evidence or source-camera paint for motion, and uses a zero-speed stop after
+marking loss. The near-end test stopped at about x=43.27 m and held zero speed
+for 8 additional seconds. The desktop camera averaged 25.8 FPS in that run;
+all 12 Python regressions and SDF validation passed. Mehmet should now focus on
+stable `Solid`/`Dashed` classification, lighting/occlusion coverage, and
+keeping any future overtaking behavior separate from this lane follower.
+
+### Yakup lane-departure correction (1 November 2026)
+
+The first controller pass drifted across the lane because its yaw command was
+too aggressive and the BEV crop could confuse outer edges with lane dividers.
+The current setup detects the two dashed center-lane boundaries, uses the
+8 m simulated lane width, scales yaw rate by forward speed, and defaults to
+0.5 m/s with a 0.05 steering gain. From a 1 m offset, it returned to within
+about 0.11 m of center in 30 seconds and held within about 0.02 m for a further
+12 seconds. Blank frames beyond the road now produce zero commands after the
+marking-loss debounce.

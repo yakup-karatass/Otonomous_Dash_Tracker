@@ -62,12 +62,15 @@ large time jump.
 ## Component boundary and handover
 
 This simulation calls the shared pipeline in `python_bridge/cv_pipeline.py`.
-Yakup's supported stages are lighting diagnosis/enhancement and the
-polynomial/PID speed controller. IPM calibration, lane segmentation (including
-solid-versus-dashed classification), and the HUD are Mehmet's stages; their
-interfaces are retained for end-to-end operation but are not changed by the
-Yakup test suite. The controller safely holds recent lane fits during a short
-segmentation dropout and reduces its throttle when neither boundary is found.
+Yakup's current integration calibrates the IPM to this 24 m road, searches for
+the two dashed center-lane boundaries, scales lateral measurements for the
+8 m lane, and applies speed-scaled Ackermann yaw commands. The stop gate
+requires a supported BEV lane pair or paint evidence from the source camera;
+black warp padding is excluded so it cannot mimic lane lines. It stops after
+0.45 seconds without evidence and resumes after three consecutive visible
+frames. The camera watchdog also publishes zero velocity if frames stop
+arriving. Mehmet's remaining work is stable marking-type semantics and
+validation across lighting and occlusion conditions.
 
 ## Vehicle wheel motion
 
@@ -76,6 +79,13 @@ separate Ackermann steering joints. Gazebo's Ackermann system consumes the
 existing `/cmd_vel` command. The root cause, geometry, tire-contact settings,
 combined-slip friction-circle equations, and two ROS 2 integration alternatives
 are documented in [VEHICLE_PHYSICS.md](VEHICLE_PHYSICS.md).
+
+The test world is 24 m wide: the middle section and each side section are 8 m.
+It has exactly two dashed lane-divider paths and two continuous outer-edge
+lines. The car's default lane-following speed is 0.5 m/s and steering gain is
+0.05; tune them with launch arguments if needed. Start with `show_debug:=true`
+to display camera input, bird's-eye warp, enhanced image, and final marking
+mask/status in one window.
 
 ## Tuning
 

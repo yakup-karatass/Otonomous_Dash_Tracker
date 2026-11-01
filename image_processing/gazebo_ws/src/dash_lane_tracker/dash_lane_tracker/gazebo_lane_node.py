@@ -23,22 +23,25 @@ PIPELINE_DIR = next(
 if PIPELINE_DIR is None:
     raise RuntimeError("Could not locate image_processing/python_bridge/cv_pipeline.py")
 sys.path.insert(0, str(PIPELINE_DIR))
-from cv_pipeline import LanePipeline  # noqa: E402
+from cv_pipeline import LanePipeline, MarkingStopGate  # noqa: E402
 
 
 class GazeboLaneNode(Node):
     def __init__(self):
         super().__init__("gazebo_lane_controller")
-        self.declare_parameter("cruise_speed_mps", 2.5)
-        self.declare_parameter("steering_gain", 1.25)
+        self.declare_parameter("cruise_speed_mps", 0.5)
+        self.declare_parameter("steering_gain", 0.05)
         self.declare_parameter("steering_sign", -1.0)
-        self.declare_parameter("straight_test_mode", True)
+        self.declare_parameter("straight_test_mode", False)
         self.declare_parameter("straight_speed_mps", 0.6)
         self.declare_parameter("show_debug", False)
+        self.declare_parameter("line_loss_timeout_sec", 0.45)
         self.pipeline = LanePipeline(show_debug=self.get_parameter("show_debug").value)
+        self.stop_gate = MarkingStopGate(
+            loss_timeout=self.get_parameter("line_loss_timeout_sec").value)
         self.bridge = CvBridge()
         self.last_stamp = None
-        self.last_image_wall_time = None
+        self.last_image_wall_time = time.monotonic()
         self.speed_mps = 0.0
         # Gazebo image sensors publish best-effort sensor data.  The default
         # reliable profile is incompatible with that publisher and prevents
@@ -74,7 +77,13 @@ class GazeboLaneNode(Node):
             self.get_logger().error(f"frame processing failed: {exc}")
             return
         cmd = Twist()
-        if self.get_parameter("straight_test_mode").value:
+        stopped = self.stop_gate.update(
+            self.pipeline.last_markings_visible, time.monotonic())
+        if stopped:
+            # Hold position after sustained marking loss until three
+            # consecutive frames provide usable line evidence again.
+            pass
+        elif self.get_parameter("straight_test_mode").value:
             # Yakup's temporary vehicle/camera calibration phase: keep a
             # deliberately low speed and do not apply lane steering.
             cmd.linear.x = float(self.get_parameter("straight_speed_mps").value)
@@ -88,16 +97,18 @@ class GazeboLaneNode(Node):
                 float(self.get_parameter("steering_sign").value)
                 * float(self.get_parameter("steering_gain").value)
                 * steer
+                * cmd.linear.x
             )
         self.cmd_pub.publish(cmd)
         self.get_logger().debug(f"{condition} off={offset:+.2f}m R={radius:.0f}m {ms:.1f}ms")
 
     def image_watchdog(self):
         """Stop the vehicle if camera frames stop arriving."""
-        if self.last_image_wall_time is None:
-            return
         age = time.monotonic() - self.last_image_wall_time
         if age > 0.5:
+            self.stop_gate.stopped = True
+            self.stop_gate.visible_frames = 0
+            self.stop_gate.loss_started = None
             self.cmd_pub.publish(Twist())
 
 

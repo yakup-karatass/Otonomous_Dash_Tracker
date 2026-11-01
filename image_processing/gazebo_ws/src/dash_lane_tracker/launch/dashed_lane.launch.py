@@ -13,6 +13,9 @@ def generate_launch_description():
     headless = LaunchConfiguration("headless")
     straight_test_mode = LaunchConfiguration("straight_test_mode")
     straight_speed_mps = LaunchConfiguration("straight_speed_mps")
+    cruise_speed_mps = LaunchConfiguration("cruise_speed_mps")
+    steering_gain = LaunchConfiguration("steering_gain")
+    steering_sign = LaunchConfiguration("steering_sign")
     show_debug = LaunchConfiguration("show_debug")
     return LaunchDescription([
         # Gazebo Transport uses a partition in addition to ROS_DOMAIN_ID.  Set
@@ -23,11 +26,20 @@ def generate_launch_description():
             "headless", default_value="false",
             description="Run only the Gazebo server; useful for automated checks."),
         DeclareLaunchArgument(
-            "straight_test_mode", default_value="true",
-            description="Drive slowly with zero steering during vehicle calibration."),
+            "straight_test_mode", default_value="false",
+            description="Ignore steering while testing, but still stop if markings are lost."),
         DeclareLaunchArgument(
             "straight_speed_mps", default_value="0.6",
             description="Forward speed in straight test mode, in metres per second."),
+        DeclareLaunchArgument(
+            "cruise_speed_mps", default_value="0.5",
+            description="Lane-following speed, in metres per second."),
+        DeclareLaunchArgument(
+            "steering_gain", default_value="0.05",
+            description="Scale the lane controller output to Ackermann yaw rate."),
+        DeclareLaunchArgument(
+            "steering_sign", default_value="-1.0",
+            description="Sign mapping from image offset to vehicle yaw rate."),
         DeclareLaunchArgument(
             "show_debug", default_value="false",
             description="Open OpenCV debug windows; requires an accessible desktop."),
@@ -54,6 +66,9 @@ def generate_launch_description():
                  parameters=[{
                      "straight_test_mode": straight_test_mode,
                      "straight_speed_mps": straight_speed_mps,
+                     "cruise_speed_mps": cruise_speed_mps,
+                     "steering_gain": steering_gain,
+                     "steering_sign": steering_sign,
                      "show_debug": show_debug,
                  }],
                  additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),

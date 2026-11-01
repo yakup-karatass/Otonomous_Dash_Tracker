@@ -23,30 +23,43 @@
       <static>true</static>
       <link name="link">
         <visual name="asphalt">
-          <geometry><box><size>100 8 0.08</size></box></geometry>
+          <geometry><box><size>100 24 0.08</size></box></geometry>
           <material><diffuse>0.12 0.12 0.12 1</diffuse></material>
         </visual>
-        <collision name="ground"><geometry><box><size>100 8 0.08</size></box></geometry></collision>
+        <collision name="ground"><geometry><box><size>100 24 0.08</size></box></geometry></collision>
       </link>
     </model>
 
-    <!-- Solid road edges and dashed lane boundaries at y = +/- 2 m. -->
+    <!-- Three equal 8 m road sections, centered on y=0 and y=+/-8 m. -->
     <model name="markings">
       <static>true</static>
       <link name="paint">
-        <visual name="edge_left"><pose>0 3.7 0.045 0 0 0</pose><geometry><box><size>100 0.15 0.012</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="edge_right"><pose>0 -3.7 0.045 0 0 0</pose><geometry><box><size>100 0.15 0.012</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_1"><pose>-42 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_1"><pose>-42 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_2"><pose>-34 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_2"><pose>-34 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_3"><pose>-26 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_3"><pose>-26 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_4"><pose>-18 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_4"><pose>-18 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_5"><pose>-10 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_5"><pose>-10 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_6"><pose>-2 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_6"><pose>-2 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_7"><pose>6 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_7"><pose>6 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_8"><pose>14 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_8"><pose>14 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_9"><pose>22 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_9"><pose>22 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_10"><pose>30 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_10"><pose>30 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
-        <visual name="dash_l_11"><pose>38 2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual><visual name="dash_r_11"><pose>38 -2 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="solid_left_border"><pose>0 11.7 0.045 0 0 0</pose><geometry><box><size>100 0.15 0.012</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="solid_right_border"><pose>0 -11.7 0.045 0 0 0</pose><geometry><box><size>100 0.15 0.012</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_01"><pose>-42 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_01"><pose>-42 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_02"><pose>-34 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_02"><pose>-34 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_03"><pose>-26 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_03"><pose>-26 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_04"><pose>-18 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_04"><pose>-18 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_05"><pose>-10 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_05"><pose>-10 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_06"><pose>-2 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_06"><pose>-2 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_07"><pose>6 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_07"><pose>6 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_08"><pose>14 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_08"><pose>14 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_09"><pose>22 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_09"><pose>22 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_10"><pose>30 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_10"><pose>30 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_11"><pose>38 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_11"><pose>38 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_left_lane_12"><pose>46 4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
+        <visual name="dash_right_lane_12"><pose>46 -4 0.045 0 0 0</pose><geometry><box><size>4 0.18 0.014</size></box></geometry><material><diffuse>1 1 1 1</diffuse></material></visual>
       </link>
     </model>
 
