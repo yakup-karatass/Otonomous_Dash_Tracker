@@ -32,6 +32,8 @@ class ScenarioNode(Node):
         super().__init__('oval_scenario_controller')
         self.declare_parameter('calibration_file','')
         self.declare_parameter('show_debug',True)
+        self.declare_parameter('bev_near_m',5.0)
+        self.declare_parameter('camera_forward_m',.88)
         self.declare_parameter('metrics_directory','/tmp/dash_metrics')
         calibration_path=self.get_parameter('calibration_file').value
         data=json.loads(Path(calibration_path).read_text())
@@ -91,6 +93,16 @@ class ScenarioNode(Node):
             frame=self.bridge.imgmsg_to_cv2(msg,desired_encoding='bgr8')
             processed=self.preprocessor.process(frame)
             state=self.perception.process(processed,valid_mask=processed['valid_mask'],current_lane=self.current_lane)
+            if state['left_poly'] is not None and state['right_poly'] is not None:
+                cal=self.preprocessor.calibration
+                lookahead=10.0
+                near=float(self.get_parameter('bev_near_m').value)+float(self.get_parameter('camera_forward_m').value)
+                y=cal.bev_size[1]-1-(lookahead-near)/cal.ym_per_pix
+                y=max(0,min(cal.bev_size[1]-1,y))
+                left,right=state['left_poly'],state['right_poly']
+                center=((left[0]+right[0])*y*y+(left[1]+right[1])*y+left[2]+right[2])/2
+                lateral=(center-cal.bev_size[0]/2)*cal.xm_per_pix
+                state['path_curvature']=-2*lateral/(lookahead*lookahead+lateral*lateral)
             command=self.controller.update(state,self.speed,dt,start,start,
                 self.clearance and start-self.clearance_stamp<.5)
             velocity=Twist()
@@ -101,7 +113,7 @@ class ScenarioNode(Node):
             if state['left_poly'] is not None and state['right_poly'] is not None:
                 self.metrics.record(state['lane_center_offset_m'],latency)
             self.status.publish(String(data=json.dumps({'state':command.state,'reason':command.reason,
-                'finished':command.finished,'divider_type':state['divider_type']})))
+                'finished':command.finished,'divider_type':state['divider_type'], 'offset_m':state['lane_center_offset_m'], 'left_poly':state['left_poly'], 'right_poly':state['right_poly'], 'tracking':state['debug_overlays']['tracking_mode']})))
             if self.get_parameter('show_debug').value:
                 hud=render_hud(frame,processed,state,command,self.preprocessor.M_inv,self.speed,1/dt)
                 cv2.imshow('Oval scenario',hud)

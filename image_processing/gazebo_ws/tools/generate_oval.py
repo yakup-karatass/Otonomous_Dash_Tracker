@@ -46,6 +46,12 @@ def make():
         world.remove(world.find(f"model[@name='{name}']"))
     car = world.find("model[@name='dashbot']")
     car.find('pose').text = '-38 -26 0 0 0 0'
+    ground = ET.SubElement(world, 'model', name='surrounding_ground')
+    ET.SubElement(ground, 'static').text = 'true'
+    glink = ET.SubElement(ground, 'link', name='ground')
+    for kind in ('visual', 'collision'):
+        box(glink, kind, kind, 0, 0, -.01 if kind == 'collision' else -.025, 0, 300, 200, .1,
+            '.08 .18 .06 1' if kind == 'visual' else None)
     road = ET.SubElement(world, 'model', name='oval_road')
     ET.SubElement(road, 'static').text = 'true'
     link = ET.SubElement(road, 'link', name='surface')
@@ -53,12 +59,12 @@ def make():
     step = LENGTH / n
     for i in range(n):
         x, y, yaw = point((i + .5) * step)
-        for kind in ('visual', 'collision'):
+        for kind in ('visual',):
             box(link, kind, f'road_{kind}_{i}', x, y, 0, yaw, step + .12, WIDTH, .08,
                 '0.12 0.12 0.12 1' if kind == 'visual' else None)
         for label, radius in (('inner', 20.1), ('outer', 27.9)):
             x, y, yaw = point((i + .5) * step, radius)
-            box(link, 'visual', f'{label}_{i}', x, y, .047, yaw, step + .12, .14, .012, '1 1 1 1')
+            box(link, 'visual', f'{label}_{i}', x, y, .047, yaw, step * max(1, radius/RADIUS) + .15, .14, .012, '1 1 1 1')
         # Solid divider on the upper straight; dashed elsewhere.
         s = (i + .5) * step
         solid = STRAIGHT + math.pi * RADIUS < s < 2 * STRAIGHT + math.pi * RADIUS

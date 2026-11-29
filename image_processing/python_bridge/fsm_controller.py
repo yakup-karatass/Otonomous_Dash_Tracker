@@ -92,6 +92,7 @@ class ScenarioController:
             self.transition(State.STOP_AT_CROSSWALK, now)
         changing = self.state in (State.OVERTAKE_LANE_CHANGE, State.AVOID_CONE_LANE_CHANGE)
         target_lane = 'LEFT' if self.state in (State.OVERTAKE_LANE_CHANGE, State.CRUISE_ADJACENT_LANE) else 'RIGHT'
+        original_offset = off
         target = self.cruise * min(1., math.sqrt(radius / 30.))
         if self.state == State.FOLLOW_SLOW_VEHICLE:
             target = min(target, max(0., .15 * (lead - 5))) if lead is not None else 0.
@@ -118,7 +119,11 @@ class ScenarioController:
         self.speed += max(-.5*dt, min(.25*dt, target - self.speed))
         if target == 0 and self.speed < .01:
             self.speed = 0.
-        yaw = -self.speed * .18 * off
+        curvature=p.get('path_curvature')
+        if curvature is not None and math.isfinite(curvature):
+            yaw=self.speed*(curvature-2*(off-original_offset)/100.)
+        else:
+            yaw = -self.speed * .18 * off
         cmd = Command(self.speed, max(-.15, min(.15, yaw)), self.state.value, target_lane)
         cmd.finished = self.state == State.STOP_AT_CROSSWALK and self.speed == 0 and abs(speed) < .02
         self.complete = cmd.finished
