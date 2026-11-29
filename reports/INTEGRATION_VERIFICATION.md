@@ -97,8 +97,10 @@ clearance assumes no rear traffic; it is not a general-road safety system.
   the processing HUD; it is not a synchronized third-person portfolio film.
 - [Exported M, M_inv and metric scales](calibration_export.json).
 
-Build and launch commands are in [README](../README.md). The final code passes
-50 Python tests and two oval-trajectory tests. `tools/check_pending_shutdown.py`
+Build and launch commands are in [README](../README.md). Before the oval-only cleanup the suite passed
+50 Python tests and two oval-trajectory tests. The cleaned workspace retains
+26 tests for the current pipeline; 24 tests specific to the removed legacy
+pipeline/policy were deleted with that implementation. `tools/check_pending_shutdown.py`
 performs the three actual pending-service shutdown checks. Both simulator
 containers finished; attached viewer containers were stopped after the runs.
 

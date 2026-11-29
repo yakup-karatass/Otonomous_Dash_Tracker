@@ -35,8 +35,8 @@ Gazebo camera -> ros_gz_image -> BGR camera frame
 The oval has a seamless collision foundation, continuous outside borders, a
 solid divider from course distance 20 to 90 m and dashes elsewhere. The slow
 vehicle starts at course distance 30 m; the cone is in the inner lane at 170 m.
-`generate_oval.py` creates the oval using the existing car/camera in
-`worlds/dashed_lane_world.sdf`. Regenerate it after changing that source model.
+`generate_oval.py` regenerates road geometry in `worlds/oval_world.sdf` while
+preserving its current vehicle and camera. This is the only supported world.
 
 ## Tested environment
 
@@ -50,9 +50,48 @@ bridge network; do not add `--net=host`. All processes must share the configured
 Gazebo Transport partition. A desktop-only viewer may share the server
 container's network namespace; it must not start another server/controller.
 
-## Build
+## Start the project — Linux and WSL
 
-From the repository root:
+From the repository root, use the same entry point on both computers:
+
+```bash
+./start.sh
+```
+
+This builds the Docker image if missing, cleans stale ROS build/install products,
+rebuilds the package, and opens **Gazebo plus the camera / Raw BEV / Enhanced BEV
+HUD** on the oval. There is one launch file: `oval.launch.py`. The bridge starts
+after a 12-second renderer-discovery delay. Default cruise/slow speeds are
+0.5/0.225 m/s. To use the speeds from the completed scenario tests:
+
+```bash
+./start.sh -- cruise_speed_mps:=1.5 slow_speed_mps:=.675
+```
+
+Stop with Ctrl+C or `docker stop dash-oval`. The launch also stops automatically
+after the final crosswalk halt and metrics export. To rebuild the Docker image
+after changing system dependencies, use `./start.sh --rebuild-image`.
+
+### Mehmet's WSL setup
+
+1. Use a WSL 2 distribution and Docker Desktop's Linux/WSL backend. Enable the
+   distribution under **Settings > Resources > WSL Integration**, as described
+   in [Docker's WSL setup](https://docs.docker.com/desktop/features/wsl/).
+2. For windows, enable/update WSLg following
+   [Microsoft's GUI prerequisites](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps).
+   Check `echo "$DISPLAY"`; do not hard-code Yakup's display `:1` on Mehmet's PC.
+3. In the WSL terminal, clone/update `yakup`, enter this repository and run
+   `./start.sh`. Docker integration and a GUI display are checked by the script.
+
+The WSLg mount handling is included in `start.sh`. This checkout was tested on
+Yakup's Linux/Xwayland computer; an actual Windows/WSLg desktop run still needs
+to be confirmed on Mehmet's machine. Headless mode requires no GUI setup:
+
+```bash
+./start.sh --headless -- cruise_speed_mps:=1.5 slow_speed_mps:=.675
+```
+
+### Build manually (optional)
 
 ```bash
 docker build -t autonomous-dash-sim image_processing/gazebo_ws
@@ -60,49 +99,16 @@ docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
   'source /opt/ros/jazzy/setup.bash && cd /workspace/image_processing/gazebo_ws && colcon build --symlink-install'
 ```
 
-The workspace mount is required: ROS nodes locate the shared Python image
-processing modules in this tree. Rebuild after adding executables, launch files,
-worlds or configuration files. Existing symlinked Python sources update directly.
+The source workspace must stay mounted: ROS nodes locate the shared Python
+modules in this tree. `start.sh` cleans only generated `build`, `install`, and
+`log` directories in `image_processing/gazebo_ws`, so deleted old executables
+cannot remain installed. Previous tracked runs under `reports/` are retained.
 
-## Start the complete oval on the desktop
-
-After building, run as your desktop user so Xwayland accepts the connection:
-
-```bash
-docker run --rm -it --name dash-oval-gui \
-  --user "$(id -u):$(id -g)" \
-  -v "$PWD:/workspace" -v /tmp/.X11-unix:/tmp/.X11-unix \
-  -e DISPLAY="$DISPLAY" -e QT_QPA_PLATFORM=xcb \
-  -e LIBGL_ALWAYS_SOFTWARE=1 -e HOME=/tmp \
-  autonomous-dash-sim bash -lc \
-  'source /opt/ros/jazzy/setup.bash && source /workspace/image_processing/gazebo_ws/install/setup.bash && ros2 launch dash_lane_tracker oval.launch.py show_debug:=true'
-```
-
-This opens Gazebo and the raw-camera / BEV enhancement HUD. The bridge and
-controller start after a 12-second renderer-discovery delay. The nominal
-calibration is installed with the package; `calibration_file:=/absolute/path.json`
-overrides it. Default speed is 0.5 m/s with a 0.225 m/s slow vehicle. The first
-full-scenario validation used `cruise_speed_mps:=1.5 slow_speed_mps:=.675`.
-
-To stop a run, press Ctrl+C or use `docker stop dash-oval-gui`. Do not run the
-legacy controller alongside the oval controller: there must be one `/cmd_vel`
-publisher.
-
-## Run without desktop windows
-
-```bash
-docker run --rm -it --name dash-oval-test -v "$PWD:/workspace" \
-  autonomous-dash-sim bash -lc \
-  'source /opt/ros/jazzy/setup.bash && source /workspace/image_processing/gazebo_ws/install/setup.bash && ros2 launch dash_lane_tracker oval.launch.py headless:=true show_debug:=false cruise_speed_mps:=1.5 slow_speed_mps:=.675 metrics_directory:=/workspace/reports/latest_run'
-```
-
-The completed run writes `summary.json` and `frames.csv`. Summary CTE is the
-perception lane-center offset, not a ground-truth vehicle position error; it
-includes deliberate lane changes and can be distorted by crosswalk markings.
-The final braking controller retains the preceding road curvature to avoid
-steering toward zebra stripes. Latency measures preprocessing, perception and
-control inside the callback, excluding HUD rendering and camera transport.
-FPS in the export counts frames with valid lane geometry over elapsed wall time.
+Metrics normally go to `/tmp/dash_metrics` inside the run container. To keep a
+new run's CSV/JSON after the container exits, override `metrics_directory` with
+a writable directory under `/workspace`; ensure the GUI user can write there.
+CTE in the export is a perception lane-center offset, including deliberate lane
+changes and crosswalk distortion, rather than ground-truth chassis error.
 
 ## Interfaces and calibration
 
@@ -169,5 +175,6 @@ Responsibility and project history:
 [Yakup_Handover.md](Yakup_Handover.md), [session.md](session.md).
 Vehicle geometry and friction limitations are described in
 [VEHICLE_PHYSICS.md](image_processing/gazebo_ws/VEHICLE_PHYSICS.md).
-The earlier straight-road demo remains available through
-`dashed_lane.launch.py`; use `oval.launch.py` for the integrated scenario.
+The obsolete straight-road world, launch, combined PID pipeline, standalone
+policy node and their old tests/tools have been removed. Git history retains
+the earlier implementation; current startup never needs those files.

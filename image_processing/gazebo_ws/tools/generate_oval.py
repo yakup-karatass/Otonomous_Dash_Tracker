@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the oval scenario from the existing vehicle model.
+"""Regenerate oval road geometry while preserving the current car and camera.
 
 Run from the repository root after changing track dimensions or the base car.
 """
@@ -39,10 +39,10 @@ def box(link, kind, name, x, y, z, yaw, length, width, height, color=None):
 
 
 def make():
-    tree = ET.parse(ROOT / 'dashed_lane_world.sdf')
+    tree = ET.parse(ROOT / 'oval_world.sdf')
     world = tree.getroot().find('world')
     world.set('name', 'oval_course')
-    for name in ('road', 'markings'):
+    for name in ('surrounding_ground', 'oval_road', 'slow_vehicle', 'construction_cone'):
         world.remove(world.find(f"model[@name='{name}']"))
     car = world.find("model[@name='dashbot']")
     car.find('pose').text = '-38 -26 0 0 0 0'

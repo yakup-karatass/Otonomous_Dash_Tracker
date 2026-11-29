@@ -18,9 +18,7 @@ setup(
     entry_points={
         "console_scripts": [
             "scenario_node = dash_lane_tracker.scenario_node:main",
-            "gazebo_lane_node = dash_lane_tracker.gazebo_lane_node:main",
             "slow_vehicle_controller = dash_lane_tracker.slow_vehicle_controller:main",
-            "overtaking_policy_node = dash_lane_tracker.overtaking_policy_node:main",
         ]
     },
 )

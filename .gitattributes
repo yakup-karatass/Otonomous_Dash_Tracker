@@ -1,0 +1,2 @@
+# Shell entry points must remain executable in WSL even with Windows Git settings.
+*.sh text eol=lf

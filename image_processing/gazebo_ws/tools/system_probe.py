@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure the live Gazebo -> ROS -> controller data path.
 
-Run after ``dashed_lane.launch.py``.  The process prints a JSON report and
+Run after ``oval.launch.py``.  The process prints a JSON report and
 returns non-zero if any required stream fails to arrive.
 """
 import json

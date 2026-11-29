@@ -2,7 +2,7 @@
 <package format="3">
   <name>dash_lane_tracker</name>
   <version>0.1.0</version>
-  <description>OpenCV lane centering controller and dashed-lane Gazebo world.</description>
+  <description>Classical vision and nine-state autonomous oval driving scenario.</description>
   <maintainer email="maintainer@example.invalid">Dash Tracker</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_python</buildtool_depend>

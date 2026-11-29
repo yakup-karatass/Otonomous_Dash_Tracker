@@ -145,3 +145,35 @@ a 40-second processing HUD video, exported M/M_inv and calibration scales, and
 updated README, handover and verification evidence. The final suite has 50
 Python tests plus two trajectory tests. Evidence and scope are recorded in
 `reports/INTEGRATION_VERIFICATION.md`.
+
+### Yakup — 29 November 2026: oval-only workspace cleanup
+
+Removed the obsolete straight world/launch, old combined PID pipeline, legacy
+ROS adapter and policy node, narrow calibration, old calibration capture/UI,
+benchmark/weather helpers and their legacy-only tests. Current controller,
+slow-vehicle helper, perception, calibration/export tools and measured run
+artifacts are retained. No separate obsolete PID or speed artifact was found.
+
+The oval road generator now preserves the vehicle/camera in the oval world
+itself and no longer requires the deleted straight map. Regenerating it did
+not change the world. Added a single root `start.sh` entry point, clean ROS
+install rebuilds, WSLg display handling and LF shell checkout settings. Updated
+README and workspace documentation so Mehmet uses the same startup command.
+Pillow was removed from Python requirements because current modules do not use
+it; requirements now match the tested NumPy/OpenCV stack.
+
+The clean Docker headless startup passed all 26 retained Python tests and an
+8.017-second live probe: 27.32 camera FPS, 28.32 command Hz and 27.57 odometry Hz.
+The clean install contains only `oval.launch.py`, `scenario_node` and the
+required `slow_vehicle_controller`. WSL instructions are based on official
+Docker/Microsoft documentation; actual WSLg execution must be confirmed on
+Mehmet's Windows machine.
+
+The same `./start.sh` GUI path opened Gazebo and the processing HUD. Its
+8.083-second probe measured 20.04 camera FPS, 13.24 command Hz and 19.55 odometry
+Hz under software rendering. Trajectory tests and three pending-service shutdown
+checks passed. The launcher now gives Docker a SIGINT stop signal; the GUI
+smoke run and every child process exited cleanly with code 0 when stopped.
+No simulation remains running after cleanup verification. The oval world and
+current driving algorithms were unchanged, so this cleanup used startup/stream
+checks rather than repeating the two previously completed full scenarios.

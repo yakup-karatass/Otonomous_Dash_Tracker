@@ -24,11 +24,19 @@ The work is divided into two domains. Separate ownership reduces merge conflicts
 * **Yakup:** Gazebo Simulation Environment, BEV Warping + Far-Field Image Enhancement/Sharpening, Decision-Making (FSM), Vehicle Control, and HUD/Metrics Logger.
 * **Mehmet:** Complete Classical CV Perception Pipeline (Binary Lane Segmentation, Fault-Tolerant Curved Lane Tracking, Gap-Based Solid/Dashed Classifier Fix, Obstacle & Crosswalk Detection) operating directly on Yakup's sharpened BEV output.
 
-### Repository baseline and planned modules
+### Current repository entry points
 
-The shared baseline is commit `ee63716` (the latest `origin/mehmet` fetched into Yakup's branch). Both developers should start from this same commit or a later commit agreed by both. The existing implementation is in `image_processing/python_bridge/cv_pipeline.py`; the current ROS integration is `image_processing/gazebo_ws/src/dash_lane_tracker/dash_lane_tracker/gazebo_lane_node.py`, and the world is `image_processing/gazebo_ws/src/dash_lane_tracker/worlds/dashed_lane_world.sdf`. The launch file is `image_processing/gazebo_ws/src/dash_lane_tracker/launch/dashed_lane.launch.py`.
+Use the latest shared `yakup` branch as the integration baseline. Both developers
+start the project with `./start.sh` from the repository root. The only simulation
+launch/world pair is `oval.launch.py` / `oval_world.sdf` under
+`image_processing/gazebo_ws/src/dash_lane_tracker/`. The ROS adapter is
+`dash_lane_tracker/scenario_node.py`; the preprocessing, perception, FSM and HUD
+modules below are implemented files in `image_processing/python_bridge/`.
 
-The `preprocessing.py`, `fsm_controller.py`, `hud_logger.py`, `lane_perception.py`, `obstacle_perception.py`, `perception_pipeline.py`, and `slow_vehicle_controller.py` paths below are **planned new files**, not files already present. Existing IPM, enhancement, lane perception, controller and HUD code currently share `cv_pipeline.py`; each owner should implement their assigned components in the planned modules and coordinate any necessary changes to that shared file. Existing `image_processing/python_bridge/overtaking_policy.py` and the ROS `overtaking_policy_node.py` provide an earlier policy implementation; review their behavior during integration.
+The obsolete straight-road world, combined PID pipeline and standalone policy
+node have been removed. Historical references in earlier logs describe their
+original commits, not alternative entry points to use now. The task assignments
+below remain unchanged.
 
 ### Data Flow & Shared Contracts
 
@@ -88,7 +96,7 @@ PerceptionState = {
 * `image_processing/python_bridge/preprocessing.py` (IPM/BEV warp, far-field sharpening & enhancement)
 * `image_processing/python_bridge/fsm_controller.py`
 * `image_processing/python_bridge/hud_logger.py`
-* `image_processing/gazebo_ws/src/dash_lane_tracker/dash_lane_tracker/gazebo_lane_node.py` (simulation loop & wiring)
+* `image_processing/gazebo_ws/src/dash_lane_tracker/dash_lane_tracker/scenario_node.py` (simulation loop & wiring)
 
 ### Out of Scope for Yakup
 * Do not write lane binary masking, Sliding Window polynomial fitting, Solid/Dashed classification, or obstacle/crosswalk detection logic. Consume `PerceptionState` as a black box (use a mock `PerceptionState` generator to test the FSM prior to integration).
@@ -216,7 +224,7 @@ Once Track A and Track B pass standalone tests, merge both branches and execute 
 The task descriptions and ownership above remain the source of truth. Use the following process to make their integration predictable:
 
 1. **Common starting point:** Both developers fetch the remote and branch from the same agreed commit. Keep Yakup's work on `yakup` and Mehmet's on `mehmet`. Share the exact commit IDs and merge the finished work through a reviewed integration branch or pull request; do not overwrite either branch. Do not assume a clean merge proves the behavior is correct.
-2. **Shared files:** Yakup owns world, launch, ROS wiring, and packaging changes. Mehmet owns the new perception modules. `cv_pipeline.py`, `README.md`, dependency files, launch/packaging and shared configuration can affect both tracks: announce intended changes before editing and coordinate their integration. Each developer may add tests for their own modules.
+2. **Shared files:** Yakup owns world, launch, ROS wiring, and packaging changes. Mehmet owns the new perception modules. `README.md`, dependency files, launch/packaging and shared calibration contracts can affect both tracks: announce intended changes before editing and coordinate their integration. Each developer may add tests for their own modules.
 3. **Freeze an interface together before coding:** The dictionaries above are the proposed contract, not an existing API. Agree on function signatures, constructor/reset behavior, calibration file format and location, image sizes and BGR/RGB conventions, valid warp region, coordinate origin and axes, polynomial coefficient units, offset sign, distance reference point, and curvature conventions. Version the agreed contract and shared example fixtures; communicate any changes before either branch depends on them.
 4. **Unknown and stale data:** Agree on explicit representations for unavailable or low-confidence lane geometry, divider classification, lane identity and distances, plus timestamps and freshness limits. The displayed `SOLID`/`DASHED` and `LEFT`/`RIGHT` fields alone do not express uncertainty. Define a conservative controller response to missing or stale inputs and ensure invalid numeric values cannot silently permit a lane change.
 5. **State and command integration:** `FINAL_APPROACH` is state 8, with crosswalk detection armed; `STOP_AT_CROSSWALK` is state 9. Agree on velocity/yaw-rate units and signs, lane-change completion criteria, lane identity during a maneuver, and the source of adjacent-lane clearance. Dashed markings alone do not establish that the adjacent lane is clear. Use one authoritative publisher for `/cmd_vel`; the existing policy node publishes `/overtaking/decision`, not vehicle commands. Preserve or explicitly replace the existing camera watchdog and stop behavior when wiring the new controller.
@@ -230,8 +238,7 @@ The assignments above are preserved. The integrated entry point is now
 `ros2 launch dash_lane_tracker oval.launch.py`. Yakup's implementation adds
 `image_processing/python_bridge/lane_change_support.py` for visible destination
 corridor checks and lane-reference transfer in the isolated course. The ROS
-adapter is `scenario_node.py`; `gazebo_lane_node.py` remains the legacy
-straight-road adapter. The supplied camera is Mehmet's windshield placement.
+adapter is `scenario_node.py`; obsolete straight-road entry points have been removed. The supplied camera is Mehmet's windshield placement.
 
 The integrated Gazebo scenario has executed following, overtaking, cone
 avoidance, return to the original lane, and the final crosswalk stop. The
