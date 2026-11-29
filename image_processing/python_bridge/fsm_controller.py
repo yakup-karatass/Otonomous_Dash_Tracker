@@ -137,11 +137,9 @@ class ScenarioController:
         if target == 0 and self.speed < .01:
             self.speed = 0.
         curvature=p.get('path_curvature')
-        # Hold clean road curvature whenever a crosswalk is detected ahead (not just
-        # after STOP_AT_CROSSWALK starts) so zebra stripes never make the car swerve.
-        if self.state == State.STOP_AT_CROSSWALK or (
-            self.state == State.FINAL_APPROACH and p.get('crosswalk_detected')
-        ):
+        # Freeze curvature only once STOP_AT_CROSSWALK braking has begun (on the
+        # straight), keeping closed-loop tracking active through curve exit.
+        if self.state == State.STOP_AT_CROSSWALK:
             curvature=self.last_path_curvature
         elif curvature is not None and math.isfinite(curvature):
             self.last_path_curvature=curvature

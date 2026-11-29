@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 from fsm_controller import Command
 from hud_logger import MetricsLogger, render_hud
+from split_screen_layout import SplitScreenManager, compute_split_geometries
 
 
 class HudMetricsTests(unittest.TestCase):
@@ -34,3 +35,16 @@ class HudMetricsTests(unittest.TestCase):
         output=render_hud(frame,pre,state,Command(),np.eye(3),0,25)
         # Identity projection; x=180,y=70 maps to x=540,y=210 in enlarged HUD.
         self.assertGreater(int(output[210,540,2]),0)
+
+    def test_split_screen_50_50_geometries_and_headless_safety(self):
+        left, right = compute_split_geometries(1920, 1080)
+        self.assertEqual(left, (0, 0, 960, 1040))
+        self.assertEqual(right, (960, 0, 960, 1040))
+        self.assertEqual(left[2] + right[2], 1920)
+        self.assertEqual(right[0], left[2])
+        # Headless step must never raise even without DISPLAY
+        mgr = SplitScreenManager(max_attempts=2)
+        mgr.step()
+        mgr.step()
+        self.assertTrue(mgr.done)
+        mgr.close()

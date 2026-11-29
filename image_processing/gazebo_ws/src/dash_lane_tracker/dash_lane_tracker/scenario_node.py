@@ -27,6 +27,7 @@ from perception_pipeline import PerceptionPipeline
 from fsm_controller import ScenarioController
 from hud_logger import MetricsLogger, render_hud
 from lane_change_support import destination_polys, visible_destination_clear
+from split_screen_layout import SplitScreenManager
 
 
 class ScenarioNode(Node):
@@ -55,6 +56,7 @@ class ScenarioNode(Node):
         self.clearance=False
         self.clearance_stamp=0.
         self.exported=False
+        self.window_layout=SplitScreenManager(hud_title='Oval scenario')
         self.cmd=self.create_publisher(Twist,'/cmd_vel',10)
         self.status=self.create_publisher(String,'/scenario/status',10)
         self.create_subscription(Image,'/camera/image',self.image,qos_profile_sensor_data)
@@ -139,8 +141,10 @@ class ScenarioNode(Node):
                 'finished':command.finished,'divider_type':state['divider_type'], 'offset_m':state['lane_center_offset_m'], 'left_poly':state['left_poly'], 'right_poly':state['right_poly'], 'tracking':state['debug_overlays']['tracking_mode']})))
             if self.get_parameter('show_debug').value:
                 hud=render_hud(frame,processed,state,command,self.preprocessor.M_inv,self.speed,1/dt)
+                self.window_layout.init_hud_window(cv2)
                 cv2.imshow('Oval scenario',hud)
                 cv2.waitKey(1)
+                self.window_layout.step()
             if command.finished and not self.exported:
                 self.metrics.export(self.get_parameter('metrics_directory').value,self.controller.transitions)
                 self.exported=True
@@ -158,6 +162,7 @@ def main():
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        node.window_layout.close()
         if rclpy.ok():
             node.cmd.publish(Twist())
         node.destroy_node()
