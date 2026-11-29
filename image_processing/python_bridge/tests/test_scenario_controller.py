@@ -70,3 +70,10 @@ class CompleteStateTests(unittest.TestCase):
         result=c.update(perception(),.5,.1,float('nan'),0)
         self.assertEqual(result.speed_mps,0)
         self.assertTrue(result.reason)
+
+    def test_follow_recovers_when_false_lead_disappears(self):
+        c=ScenarioController()
+        c.state=State.FOLLOW_SLOW_VEHICLE
+        for i in range(8):
+            c.update(perception(),0,.1,i,i)
+        self.assertEqual(c.state,State.LANE_KEEP_DASHED)

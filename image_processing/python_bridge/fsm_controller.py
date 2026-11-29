@@ -44,6 +44,7 @@ class ScenarioController:
         self.dashed_frames = self.centered_frames = 0
         self.transitions = []
         self.complete = False
+        self.missing_lead_frames = 0
 
     def transition(self, state, now):
         if state != self.state:
@@ -77,12 +78,15 @@ class ScenarioController:
             value = p.get(name + '_dist_m')
             return value if isinstance(value, (float, int)) and math.isfinite(value) and value >= 0 else None
         lead, cone, zebra = distance('lead_vehicle'), distance('cone'), distance('crosswalk')
+        self.missing_lead_frames = self.missing_lead_frames + 1 if lead is None and not p.get('lead_vehicle_detected') else 0
         if self.state == State.START_LAUNCH and self.distance >= self.launch_distance:
             self.transition(State.LANE_KEEP_DASHED, now)
         elif self.state == State.LANE_KEEP_DASHED and p.get('divider_type') == 'SOLID':
             self.transition(State.LANE_KEEP_SOLID, now)
         elif self.state == State.LANE_KEEP_SOLID and p.get('lead_vehicle_detected') and lead is not None and lead < 12:
             self.transition(State.FOLLOW_SLOW_VEHICLE, now)
+        elif self.state == State.FOLLOW_SLOW_VEHICLE and self.missing_lead_frames >= 8:
+            self.transition(State.LANE_KEEP_DASHED if p.get('divider_type') == 'DASHED' else State.LANE_KEEP_SOLID, now)
         elif self.state == State.FOLLOW_SLOW_VEHICLE and self.dashed_frames >= 7 and clearance:
             self.transition(State.OVERTAKE_LANE_CHANGE, now)
         elif self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None and cone < 14:

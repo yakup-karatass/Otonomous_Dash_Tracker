@@ -204,7 +204,12 @@ class ObstaclePerception:
     def detect_lead_vehicle(self, bev_bgr, hsv, hls, roi_mask, exclude_mask):
         """Detect a slow lead vehicle in the ego lane via asphalt deviation + edges."""
         H, W = bev_bgr.shape[:2]
-        valid_roi = roi_mask & (~exclude_mask) & (cv2.cvtColor(bev_bgr, cv2.COLOR_BGR2GRAY) > 5)
+        # The closed-course grass is green and can enter an extrapolated
+        # corridor on curves. It must not become the asphalt baseline or a
+        # connected vehicle silhouette. This scene-specific color prior is
+        # validated against the red/gray vehicle fixtures below.
+        grass = (hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 25)
+        valid_roi = roi_mask & (~exclude_mask) & (~grass) & (cv2.cvtColor(bev_bgr, cv2.COLOR_BGR2GRAY) > 5)
         if np.count_nonzero(valid_roi) < 200:
             return False, None, None
 
@@ -223,8 +228,13 @@ class ObstaclePerception:
         # Strong horizontal rear-bumper edges (Sobel-Y) + Canny edge density
         gray = cv2.cvtColor(bev_bgr, cv2.COLOR_BGR2GRAY)
         sobel_y = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
+        sobel_x = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+        sat_y=np.abs(cv2.Sobel(s_ch,cv2.CV_32F,0,1,ksize=3))
+        sat_x=np.abs(cv2.Sobel(s_ch,cv2.CV_32F,1,0,ksize=3))
+        bumper_edges = (((sobel_y >= 40) & (sobel_y > 1.5 * sobel_x)) |
+                        ((sat_y >= 40) & (sat_y > 1.5 * sat_x))) & valid_roi
         canny = cv2.Canny(gray, 50, 140) > 0
-        strong_edges = ((sobel_y >= 40.0) | canny) & valid_roi
+        strong_edges = ((sobel_y >= 40.0) | (sat_y >= 40) | canny) & valid_roi
 
         # Combine non-asphalt body + close into solid vehicle silhouette
         body = (non_asphalt.astype(np.uint8)) * 255
@@ -242,6 +252,8 @@ class ObstaclePerception:
             if area < self.vehicle_min_area:
                 continue
             x, y, w, h = cv2.boundingRect(cnt)
+            if area / max(1, w*h) < .35:
+                continue
             if w < self.vehicle_min_width_px or h < 18:
                 continue
             aspect = w / float(h)
@@ -250,7 +262,12 @@ class ObstaclePerception:
             # Require sufficient edge density inside bounding box (filters soft shadows)
             box_edges = strong_edges[y:y + h, x:x + w]
             edge_ratio = float(box_edges.mean()) if box_edges.size else 0.0
-            if edge_ratio < self.vehicle_min_edge_ratio:
+            if edge_ratio < min(self.vehicle_min_edge_ratio, 0.01):
+                continue
+            # A sloping road stripe can have high edge density, but lacks
+            # a broad horizontal rear-bumper edge across its lower half.
+            bumper = bumper_edges[y+h//2:y+h, x:x+w]
+            if np.count_nonzero(bumper.any(axis=0)) < max(12, .25*w):
                 continue
             y_max = y + h
             if y_max > best_ymax:

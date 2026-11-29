@@ -255,3 +255,11 @@ class TestTrackBObstacleAndCrosswalkPerception(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestCurveGrassRegression(unittest.TestCase):
+    def test_recorded_empty_curve_is_not_a_vehicle(self):
+        frame=cv2.imread(str(Path(__file__).with_name('curve_grass_fixture.png')))
+        self.assertIsNotNone(frame)
+        pipeline=PerceptionPipeline(lane_width_px=319.5,xm_per_pix=8/639,ym_per_pix=20/359)
+        state=pipeline.process(frame)
+        self.assertFalse(state['lead_vehicle_detected'])
