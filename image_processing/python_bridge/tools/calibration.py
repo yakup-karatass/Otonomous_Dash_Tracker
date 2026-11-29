@@ -1,3 +1,7 @@
+import os
+# OpenCV (cv2) import edilmeden once Qt font uyarilarini susturur
+os.environ["QT_LOGGING_RULES"] = "*.debug=false;qt.qpa.*=false"
+
 import argparse
 from pathlib import Path
 
@@ -99,18 +103,20 @@ def main():
         raise FileNotFoundError(f"Could not load calibration image: {args.image}")
 
     cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(WIN, 1280, 620)
 
-    # Clear, concise labels on the wide unified window so nothing is cramped
+    # Trackbar yazilarinin WSL/Qt arayuzunde duzgun gorunmesi icin once olusturup sonra boyutlandiriyoruz
     cv2.createTrackbar("Top Y (%)", WIN, 25, 100, _noop)
     cv2.createTrackbar("Bot Y (%)", WIN, 58, 100, _noop)
     cv2.createTrackbar("Top X (%)", WIN, 30, 49, _noop)
     cv2.createTrackbar("Bot X (%)", WIN, 0, 49, _noop)
 
+    uy, ay, ux, ax = 0.25, 0.58, 0.30, 0.00
+    cv2.imshow(WIN, build_canvas(img, ux, uy, ax, ay))
+    cv2.resizeWindow(WIN, 1280, 620)
+
     print("IPM Calibration penceresi acildi.")
     print("Cikmak ve degerleri yazdirmak icin 'q', 'ESC', 'Enter', pencereyi kapatma veya Ctrl+C kullanin.")
 
-    uy, ay, ux, ax = 0.25, 0.58, 0.30, 0.00
     try:
         while True:
             if cv2.getWindowProperty(WIN, cv2.WND_PROP_VISIBLE) < 1:
