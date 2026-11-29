@@ -128,6 +128,24 @@ class TestTrackBLanePerception(unittest.TestCase):
             self.assertGreaterEqual(res.divider_metrics["max_gap_px"], 12)
             self.assertGreaterEqual(res.divider_metrics["components"], 2)
 
+    def test_single_visible_dash_with_solid_outer_boundary_keeps_center(self):
+        # One isolated dash is visible on the divider, with a solid shoulder.
+        # Check both possible travel lanes; the shoulder must not determine
+        # the divider label or pull the fitted center toward itself.
+        for lane in ("RIGHT", "LEFT"):
+            with self.subTest(lane=lane):
+                lp = LanePerception(LaneCalibration(W, H, 320.0), initial_lane=lane)
+                frame = np.full((H, W, 3), 65, dtype=np.uint8)
+                divider_x, shoulder_x = (160, 480) if lane == "RIGHT" else (480, 160)
+                frame[150:200, divider_x-5:divider_x+5] = 240
+                frame[:, shoulder_x-5:shoulder_x+5] = 240
+                for _ in range(8):
+                    result = lp.process(frame)
+                self.assertEqual(result.divider_type, "DASHED")
+                self.assertIsNotNone(result.left_poly)
+                self.assertIsNotNone(result.right_poly)
+                self.assertAlmostEqual(result.lane_center_offset_m, 0.0, delta=0.15)
+
     def test_b3_solid_and_dashed_transitions_and_left_lane_sampling(self):
         lp = LanePerception(LaneCalibration(W, H, 320.0), initial_lane="RIGHT", vote_window=5)
         # 1) Dashed section

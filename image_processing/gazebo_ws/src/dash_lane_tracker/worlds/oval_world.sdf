@@ -326,7 +326,7 @@
         </axis>
       </joint>
       <link name="camera_link">
-        <pose relative_to="base_link">1.62 0 1.20 0 0.38 0</pose>
+        <pose relative_to="base_link">0.88 0 1.00 0 0 0</pose>
         <sensor name="camera" type="camera">
           <topic>/camera/image</topic>
           <update_rate>30</update_rate>
