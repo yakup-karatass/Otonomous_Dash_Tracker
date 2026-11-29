@@ -109,3 +109,15 @@ package build, and a synthetic-camera callback integration check passed in Docke
 These are component results. Measured calibration, automatic lane-change reference
 coordination, simulation shutdown at completion, and a complete Gazebo lap remain
 unfinished. The original ROS launch still uses the older controller by default.
+
+### Yakup — 29 November 2026: live desktop diagnosis
+
+Opened the integrated scenario visibly on the desktop. Captured real camera
+and BEV images, compared wheel odometry with Gazebo model pose, replaced tiled
+road contacts with a seamless foundation, added border contrast, and introduced
+vision-polynomial lookahead steering. Sampled physical travel improved to about
+13.16m with 1.4cm lateral displacement on the straight. Targeted curve samples
+remained within the lane but were about 0.36–0.45m inside its center. Added HUD
+hazard projection, packaged nominal calibration, and adjusted traffic placement.
+These results do not establish a completed autonomous scenario; automatic lane
+identity and clearance integration remain unfinished.

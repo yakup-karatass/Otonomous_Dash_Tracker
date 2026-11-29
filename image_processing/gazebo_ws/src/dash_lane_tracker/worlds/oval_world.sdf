@@ -1217,6 +1217,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_20">
+          <pose>-19.513417 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_21">
           <pose>-18.514072 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1244,6 +1255,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_21">
+          <pose>-18.514072 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -1283,6 +1305,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_22">
+          <pose>-17.514726 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_23">
           <pose>-16.515381 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1310,6 +1343,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_23">
+          <pose>-16.515381 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -1525,6 +1569,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_28">
+          <pose>-11.518654 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_29">
           <pose>-10.519308 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1552,6 +1607,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_29">
+          <pose>-10.519308 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -1591,6 +1657,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_30">
+          <pose>-9.519963 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_31">
           <pose>-8.520617 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1618,6 +1695,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_31">
+          <pose>-8.520617 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -1833,6 +1921,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_36">
+          <pose>-3.523890 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_37">
           <pose>-2.524544 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1860,6 +1959,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_37">
+          <pose>-2.524544 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -1899,6 +2009,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_38">
+          <pose>-1.525199 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_39">
           <pose>-0.525853 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -1926,6 +2047,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_39">
+          <pose>-0.525853 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2141,6 +2273,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_44">
+          <pose>4.470874 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_45">
           <pose>5.470220 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2168,6 +2311,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_45">
+          <pose>5.470220 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2207,6 +2361,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_46">
+          <pose>6.469565 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_47">
           <pose>7.468911 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2234,6 +2399,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_47">
+          <pose>7.468911 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2449,6 +2625,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_52">
+          <pose>12.465638 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_53">
           <pose>13.464984 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2476,6 +2663,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_53">
+          <pose>13.464984 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2515,6 +2713,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_54">
+          <pose>14.464329 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_55">
           <pose>15.463675 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2542,6 +2751,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_55">
+          <pose>15.463675 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2757,6 +2977,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_60">
+          <pose>20.460402 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_61">
           <pose>21.459748 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2784,6 +3015,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_61">
+          <pose>21.459748 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -2823,6 +3065,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_62">
+          <pose>22.459093 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_63">
           <pose>23.458439 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -2850,6 +3103,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_63">
+          <pose>23.458439 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3065,6 +3329,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_68">
+          <pose>28.455166 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_69">
           <pose>29.454512 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -3092,6 +3367,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_69">
+          <pose>29.454512 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3131,6 +3417,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_70">
+          <pose>30.453857 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_71">
           <pose>31.453203 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -3158,6 +3455,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_71">
+          <pose>31.453203 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3373,6 +3681,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_76">
+          <pose>36.449930 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_77">
           <pose>37.449275 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -3400,6 +3719,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_77">
+          <pose>37.449275 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3439,6 +3769,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_78">
+          <pose>38.448621 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_79">
           <pose>39.447966 -24.000000 0.0000 0 0 0.00000000</pose>
           <geometry>
@@ -3466,6 +3807,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_79">
+          <pose>39.447966 -24.000000 0.0480 0 0 0.00000000</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3681,6 +4033,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_84">
+          <pose>44.419331 -23.589606 0.0480 0 0 0.18519558</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_85">
           <pose>45.397473 -23.385194 0.0000 0 0 0.22683497</pose>
           <geometry>
@@ -3708,6 +4071,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_85">
+          <pose>45.397473 -23.385194 0.0480 0 0 0.22683497</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -3747,6 +4121,17 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
+        <visual name="divider_86">
+          <pose>46.366258 -23.140241 0.0480 0 0 0.26847437</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
         <visual name="road_visual_87">
           <pose>47.324007 -22.855173 0.0000 0 0 0.31011377</pose>
           <geometry>
@@ -3774,6 +4159,17 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
+            </box>
+          </geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+        </visual>
+        <visual name="divider_87">
+          <pose>47.324007 -22.855173 0.0480 0 0 0.31011377</pose>
+          <geometry>
+            <box>
+              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -6453,17 +6849,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_156">
-          <pose>39.000655 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_157">
           <pose>38.001309 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -6491,17 +6876,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_157">
-          <pose>38.001309 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -6541,17 +6915,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_158">
-          <pose>37.001964 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_159">
           <pose>36.002618 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -6579,17 +6942,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_159">
-          <pose>36.002618 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -6805,17 +7157,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_164">
-          <pose>31.005891 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_165">
           <pose>30.006545 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -6843,17 +7184,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_165">
-          <pose>30.006545 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -6893,17 +7223,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_166">
-          <pose>29.007200 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_167">
           <pose>28.007854 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -6931,17 +7250,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_167">
-          <pose>28.007854 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7157,17 +7465,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_172">
-          <pose>23.011127 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_173">
           <pose>22.011781 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7195,17 +7492,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_173">
-          <pose>22.011781 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7245,17 +7531,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_174">
-          <pose>21.012436 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_175">
           <pose>20.013090 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7283,17 +7558,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_175">
-          <pose>20.013090 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7509,17 +7773,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_180">
-          <pose>15.016363 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_181">
           <pose>14.017017 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7547,17 +7800,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_181">
-          <pose>14.017017 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7597,17 +7839,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_182">
-          <pose>13.017672 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_183">
           <pose>12.018326 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7635,17 +7866,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_183">
-          <pose>12.018326 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7861,17 +8081,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_188">
-          <pose>7.021599 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_189">
           <pose>6.022253 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7899,17 +8108,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_189">
-          <pose>6.022253 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -7949,17 +8147,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_190">
-          <pose>5.022908 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_191">
           <pose>4.023562 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -7987,17 +8174,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_191">
-          <pose>4.023562 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -8213,17 +8389,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_196">
-          <pose>-0.973165 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_197">
           <pose>-1.972511 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -8251,17 +8416,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_197">
-          <pose>-1.972511 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -8301,17 +8455,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_198">
-          <pose>-2.971856 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_199">
           <pose>-3.971202 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -8339,17 +8482,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_199">
-          <pose>-3.971202 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -8565,17 +8697,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_204">
-          <pose>-8.967929 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_205">
           <pose>-9.967274 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -8603,17 +8724,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_205">
-          <pose>-9.967274 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -8653,17 +8763,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_206">
-          <pose>-10.966620 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_207">
           <pose>-11.965965 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -8691,17 +8790,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_207">
-          <pose>-11.965965 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -8917,17 +9005,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_212">
-          <pose>-16.962693 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_213">
           <pose>-17.962038 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -8955,17 +9032,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_213">
-          <pose>-17.962038 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -9005,17 +9071,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_214">
-          <pose>-18.961384 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_215">
           <pose>-19.960729 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -9043,17 +9098,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_215">
-          <pose>-19.960729 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -9269,17 +9313,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_220">
-          <pose>-24.957457 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_221">
           <pose>-25.956802 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -9307,17 +9340,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_221">
-          <pose>-25.956802 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -9357,17 +9379,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_222">
-          <pose>-26.956148 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_223">
           <pose>-27.955493 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -9395,17 +9406,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_223">
-          <pose>-27.955493 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -9621,17 +9621,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_228">
-          <pose>-32.952221 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_229">
           <pose>-33.951566 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -9659,17 +9648,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_229">
-          <pose>-33.951566 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -9709,17 +9687,6 @@
             <diffuse>1 1 1 1</diffuse>
           </material>
         </visual>
-        <visual name="divider_230">
-          <pose>-34.950912 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
         <visual name="road_visual_231">
           <pose>-35.950257 24.000000 0.0000 0 0 3.14159265</pose>
           <geometry>
@@ -9747,17 +9714,6 @@
           <geometry>
             <box>
               <size>1.31174 0.14 0.012</size>
-            </box>
-          </geometry>
-          <material>
-            <diffuse>1 1 1 1</diffuse>
-          </material>
-        </visual>
-        <visual name="divider_231">
-          <pose>-35.950257 24.000000 0.0480 0 0 3.14159265</pose>
-          <geometry>
-            <box>
-              <size>1.01935 0.15 0.012</size>
             </box>
           </geometry>
           <material>
@@ -12903,7 +12859,7 @@
     </model>
     <model name="slow_vehicle">
       <static>true</static>
-      <pose>30.0 26 0 0 0 3.141592653589793</pose>
+      <pose>-10.0 -26 0 0 0 0.0</pose>
       <link name="body">
         <visual name="body_visual">
           <pose>0.000000 0.000000 0.7000 0 0 0.00000000</pose>
@@ -12928,7 +12884,7 @@
     </model>
     <model name="construction_cone">
       <static>true</static>
-      <pose>-56.527094225384445 14.520852470336036 0 0 0 3.9915186405129197</pose>
+      <pose>25.398223686155035 22 0 0 0 3.141592653589793</pose>
       <link name="link">
         <visual name="visual">
           <pose>0 0 0.45 0 0 0</pose>

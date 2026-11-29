@@ -34,7 +34,7 @@ class SlowVehicle(Node):
         super().__init__('slow_vehicle_controller')
         self.declare_parameter('speed_mps', 0.225)
         self.client = self.create_client(SetEntityPose, '/world/oval_course/set_pose')
-        self.s = STRAIGHT + math.pi * RADIUS + 10
+        self.s = 30.0
         self.last = None
         self.pending = None
         self.create_timer(0.1, self.tick)

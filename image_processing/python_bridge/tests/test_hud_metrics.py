@@ -26,3 +26,11 @@ class HudMetricsTests(unittest.TestCase):
         for perception in ({}, {'left_poly':[0,0,80],'right_poly':[0,0,240]}):
             result=render_hud(frame,pre,perception,Command(),np.eye(3),.5,25)
             self.assertEqual(result.shape,(540,960,3))
+
+    def test_hazard_boxes_project_to_camera(self):
+        frame=np.zeros((180,320,3),np.uint8)
+        pre={'bev_raw':frame,'bev_enhanced':frame}
+        state={'debug_overlays':{'cone_bbox':[180,70,30,30]}}
+        output=render_hud(frame,pre,state,Command(),np.eye(3),0,25)
+        # Identity projection; x=180,y=70 maps to x=540,y=210 in enlarged HUD.
+        self.assertGreater(int(output[210,540,2]),0)

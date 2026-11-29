@@ -65,9 +65,9 @@ def make():
         for label, radius in (('inner', 20.1), ('outer', 27.9)):
             x, y, yaw = point((i + .5) * step, radius)
             box(link, 'visual', f'{label}_{i}', x, y, .047, yaw, step * max(1, radius/RADIUS) + .15, .14, .012, '1 1 1 1')
-        # Solid divider on the upper straight; dashed elsewhere.
+        # Solid divider after the launch zone; dashed elsewhere.
         s = (i + .5) * step
-        solid = STRAIGHT + math.pi * RADIUS < s < 2 * STRAIGHT + math.pi * RADIUS
+        solid = 20 < s < 90
         if solid or (s % 8 < 4):
             x, y, yaw = point(s)
             box(link, 'visual', f'divider_{i}', x, y, .048, yaw, step + .02, .15, .012, '1 1 1 1')
@@ -76,7 +76,7 @@ def make():
         box(link, 'visual', f'crosswalk_{i}', -37, -27.5 + i, .052, 0, 3, .55, .014, '1 1 1 1')
     slow = ET.SubElement(world, 'model', name='slow_vehicle')
     ET.SubElement(slow, 'static').text = 'true'
-    x, y, yaw = point(STRAIGHT + math.pi * RADIUS + 10, 26)
+    x, y, yaw = point(30, 26)
     ET.SubElement(slow, 'pose').text = f'{x} {y} 0 0 0 {yaw}'
     slink = ET.SubElement(slow, 'link', name='body')
     for kind in ('visual', 'collision'):
@@ -84,7 +84,7 @@ def make():
             '.75 .08 .05 1' if kind == 'visual' else None)
     cone = ET.SubElement(world, 'model', name='construction_cone')
     ET.SubElement(cone, 'static').text = 'true'
-    x, y, yaw = point(LENGTH - 55, 22)
+    x, y, yaw = point(170, 22)
     ET.SubElement(cone, 'pose').text = f'{x} {y} 0 0 0 {yaw}'
     clink = ET.SubElement(cone, 'link', name='link')
     for kind in ('visual', 'collision'):

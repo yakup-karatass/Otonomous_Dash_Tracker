@@ -49,6 +49,12 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
         cv2.fillPoly(overlay, [polygon], (0, 100, 0))
         for x in (lx, rx):
             cv2.polylines(overlay, [np.column_stack((x,y)).astype(np.int32)], False, (0,255,255), 2)
+    debug=perception.get('debug_overlays', {})
+    for key,color in (('lead_vehicle_bbox',(0,0,255)),('cone_bbox',(0,128,255)),('crosswalk_bbox',(255,255,0))):
+        bbox=debug.get(key)
+        if bbox is not None and len(bbox)==4:
+            x,y,bw,bh=map(int,bbox)
+            cv2.rectangle(overlay,(x,y),(x+bw,y+bh),color,2)
     h,w = camera_bgr.shape[:2]
     projected = cv2.warpPerspective(overlay, inverse_matrix, (w,h))
     view = cv2.addWeighted(camera_bgr, 1., projected, .5, 0)

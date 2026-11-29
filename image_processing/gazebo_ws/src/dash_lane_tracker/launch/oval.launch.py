@@ -19,7 +19,7 @@ def generate_launch_description():
                      'show_debug':LaunchConfiguration('show_debug'),
                      'metrics_directory':LaunchConfiguration('metrics_directory')}])
     return LaunchDescription([
-        DeclareLaunchArgument('calibration_file',description='Camera calibration JSON path'),
+        DeclareLaunchArgument('calibration_file',default_value=str(share/'config/nominal_windshield.json'),description='Camera calibration JSON path; default is nominal geometry, pending final calibration'),
         DeclareLaunchArgument('headless',default_value='false'),
         DeclareLaunchArgument('show_debug',default_value='true'),
         DeclareLaunchArgument('metrics_directory',default_value='/tmp/dash_metrics'),
