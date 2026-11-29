@@ -17,11 +17,14 @@ def generate_launch_description():
     steering_gain = LaunchConfiguration("steering_gain")
     steering_sign = LaunchConfiguration("steering_sign")
     show_debug = LaunchConfiguration("show_debug")
+    oval_scenario = LaunchConfiguration("oval_scenario")
     return LaunchDescription([
         # Gazebo Transport uses a partition in addition to ROS_DOMAIN_ID.  Set
         # it explicitly so the simulator and bridge processes always discover
         # the same camera and command topics (including inside Docker).
         SetEnvironmentVariable("GZ_PARTITION", "autonomous_dash_tracker"),
+        DeclareLaunchArgument("oval_scenario", default_value="false",
+                              description="Enable the oval slow vehicle controller."),
         DeclareLaunchArgument(
             "world", default_value=str(share / "worlds" / "dashed_lane_world.sdf"),
             description="Absolute path to the Gazebo world SDF."),
@@ -62,6 +65,13 @@ def generate_launch_description():
                  arguments=["/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist",
                             "/vehicle/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry"],
                  additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
+            Node(package="ros_gz_bridge", executable="parameter_bridge",
+                 arguments=["/world/oval_course/set_pose@ros_gz_interfaces/srv/SetEntityPose",
+                            "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"],
+                 condition=IfCondition(oval_scenario)),
+            Node(package="dash_lane_tracker", executable="slow_vehicle_controller",
+                 condition=IfCondition(oval_scenario), output="screen",
+                 parameters=[{"use_sim_time": True}]),
             Node(package="ros_gz_image", executable="image_bridge",
                  arguments=["/camera/image"],
                  additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),

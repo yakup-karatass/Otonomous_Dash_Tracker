@@ -68,6 +68,14 @@ def make():
     # Stripes lie along travel direction and span both lanes as a group.
     for i in range(8):
         box(link, 'visual', f'crosswalk_{i}', -37, -27.5 + i, .052, 0, 3, .55, .014, '1 1 1 1')
+    slow = ET.SubElement(world, 'model', name='slow_vehicle')
+    ET.SubElement(slow, 'static').text = 'true'
+    x, y, yaw = point(STRAIGHT + math.pi * RADIUS + 10, 26)
+    ET.SubElement(slow, 'pose').text = f'{x} {y} 0 0 0 {yaw}'
+    slink = ET.SubElement(slow, 'link', name='body')
+    for kind in ('visual', 'collision'):
+        box(slink, kind, 'body_' + kind, 0, 0, .7, 0, 4.0, 1.8, 1.3,
+            '.75 .08 .05 1' if kind == 'visual' else None)
     cone = ET.SubElement(world, 'model', name='construction_cone')
     ET.SubElement(cone, 'static').text = 'true'
     x, y, yaw = point(LENGTH - 55, 22)
