@@ -138,3 +138,29 @@ real-vehicle safety.
 
 Yakup's chronological project log and current handoff point are in
 [session.md](session.md).
+
+## Oval scenario integration in progress
+
+The `scenario_node` executable connects `BevPreprocessor`, Mehmet's
+`PerceptionPipeline`, the nine-state `ScenarioController`, and the inverse-BEV
+HUD. It is separate from the existing `gazebo_lane_node`; run only one command
+publisher at a time. Start it with a measured calibration JSON:
+
+```bash
+ros2 run dash_lane_tracker scenario_node --ros-args \
+  -p calibration_file:=/absolute/path/to/calibration.json \
+  -p show_debug:=true -p metrics_directory:=/tmp/dash_metrics
+```
+
+The JSON fields match `BevCalibration` in `preprocessing.py`: image/BEV sizes
+are `[width,height]`, camera/BEV points are four corresponding pixel pairs,
+and metric scales are positive meters per pixel. Calibration must match the
+camera pose and road plane. A valid synthetic calibration only tests the
+interface; it is not a real camera calibration.
+
+`/safety/clearance_ok` must provide fresh Bool permission before lane changes.
+`/scenario/current_lane` supplies confirmed LEFT/RIGHT identity; it must not be
+set to a desired lane before a maneuver actually completes. Automatic lane
+identity coordination, measured new-camera calibration, and full closed-loop
+oval verification are still pending. Metrics export creates `frames.csv` and
+`summary.json` when the final stop completes. No full-lap success is claimed.

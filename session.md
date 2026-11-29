@@ -98,3 +98,14 @@ and preliminary IPM adjustment are implemented on `yakup`. The final IPM and
 marking-segmentation work is handed to Mehmet for calibration and validation.
 The desktop Gazebo simulation was stopped after the live demonstration at
 Yakup's request.
+
+### Yakup — 29 November 2026: scenario components
+
+Merged Mehmet's Track B perception and camera placement. Added a single-visible-
+dash plus solid-border regression for both travel lanes, which passed in Docker.
+Added the nine-state controller, inverse-BEV HUD, metrics exporter, and a separate
+ROS scenario adapter. Controller safety/transition tests, HUD/metrics tests, ROS
+package build, and a synthetic-camera callback integration check passed in Docker.
+These are component results. Measured calibration, automatic lane-change reference
+coordination, simulation shutdown at completion, and a complete Gazebo lap remain
+unfinished. The original ROS launch still uses the older controller by default.
