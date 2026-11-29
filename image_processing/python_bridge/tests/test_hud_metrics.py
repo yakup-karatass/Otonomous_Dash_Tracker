@@ -1,0 +1,28 @@
+import json
+import tempfile
+import unittest
+import numpy as np
+from fsm_controller import Command
+from hud_logger import MetricsLogger, render_hud
+
+
+class HudMetricsTests(unittest.TestCase):
+    def test_export_measured_absolute_error(self):
+        logger=MetricsLogger()
+        logger.record(-.1,10)
+        logger.record(.3,20)
+        with tempfile.TemporaryDirectory() as path:
+            report=logger.export(path)
+            self.assertAlmostEqual(report['mean_cte_cm'],20)
+            self.assertAlmostEqual(report['max_cte_cm'],30)
+            self.assertAlmostEqual(report['mean_frame_latency_ms'],15)
+            self.assertEqual(report['frames'],2)
+            with open(path+'/summary.json') as stream:
+                self.assertEqual(json.load(stream)['frames'],2)
+
+    def test_inverse_projection_and_empty_detections(self):
+        frame=np.zeros((180,320,3),np.uint8)
+        pre={'bev_raw':frame,'bev_enhanced':frame}
+        for perception in ({}, {'left_poly':[0,0,80],'right_poly':[0,0,240]}):
+            result=render_hud(frame,pre,perception,Command(),np.eye(3),.5,25)
+            self.assertEqual(result.shape,(540,960,3))
