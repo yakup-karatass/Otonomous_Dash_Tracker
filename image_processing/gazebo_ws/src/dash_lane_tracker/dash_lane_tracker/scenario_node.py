@@ -57,6 +57,10 @@ class ScenarioNode(Node):
         self.create_subscription(String,'/scenario/current_lane',self.on_lane,10)
         self.create_timer(.1,self.watchdog)
 
+    def finish(self):
+        self.cmd.publish(Twist())
+        raise SystemExit(0)
+
     def odom(self,msg):
         self.speed=msg.twist.twist.linear.x
 
@@ -105,6 +109,7 @@ class ScenarioNode(Node):
             if command.finished and not self.exported:
                 self.metrics.export(self.get_parameter('metrics_directory').value,self.controller.transitions)
                 self.exported=True
+                self.create_timer(.5, self.finish)
         except Exception as exc:
             self.cmd.publish(Twist())
             self.get_logger().error(str(exc))

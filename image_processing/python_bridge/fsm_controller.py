@@ -57,7 +57,7 @@ class ScenarioController:
         if self.complete:
             cmd.finished = True
             return cmd
-        if (not math.isfinite(dt) or dt <= 0 or dt > .5 or
+        if (not math.isfinite(now) or not math.isfinite(stamp) or not math.isfinite(dt) or dt <= 0 or dt > .5 or
                 not math.isfinite(speed) or now - stamp > .5 or stamp > now + .05):
             cmd.reason = 'stale or invalid input'
             self.speed = 0.0
