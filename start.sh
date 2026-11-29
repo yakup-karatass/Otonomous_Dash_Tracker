@@ -39,7 +39,7 @@ docker run --rm -v "$project_root:/workspace" "$project_image" bash -lc '
     rm -rf build install log
     colcon build --symlink-install
 '
-run_args=(--rm --name "$project_container" --stop-signal SIGINT --stop-timeout 30 -v "$project_root:/workspace" -e HOME=/tmp)
+run_args=(--rm --name "$project_container" --stop-signal SIGINT --stop-timeout 30 -v "$project_root:/workspace" -e HOME=/tmp -e "DASH_GUI_CAPTURE=${DASH_GUI_CAPTURE:-0}")
 launch_args=()
 if $headless; then
     launch_args+=(headless:=true show_debug:=false)

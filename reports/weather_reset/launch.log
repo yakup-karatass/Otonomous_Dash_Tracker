@@ -1,0 +1,12 @@
+[INFO] [launch]: All log files can be found below /tmp/.ros/log/2026-11-29-15-55-46-728472-ef2e2c6944c2-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz-1]: process started with pid [34]
+[INFO] [parameter_bridge-2]: process started with pid [146]
+[INFO] [image_bridge-3]: process started with pid [147]
+[INFO] [slow_vehicle_controller-4]: process started with pid [148]
+[INFO] [scenario_node-5]: process started with pid [149]
+[parameter_bridge-2] [INFO] [1795967758.840291892] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/cmd_vel (geometry_msgs/msg/Twist) -> /cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795967758.842086252] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/vehicle/odometry (gz.msgs.Odometry) -> /vehicle/odometry (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795967758.843755413] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795967758.844793748] [ros_gz_bridge]: Creating ROS->GZ service bridge [/world/oval_course/set_pose (ros_gz_interfaces/srv/SetEntityPose -> /)]
+[parameter_bridge-2] [INFO] [1795967759.662969953] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)

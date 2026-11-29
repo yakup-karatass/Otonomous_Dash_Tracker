@@ -12,6 +12,21 @@ mode assumes the supplied isolated scene, with one slow vehicle and no rear
 traffic. Its forward-camera corridor check is not a general traffic clearance
 system.
 
+## Runtime weather and split-screen GUI
+
+The Qt HUD now has **Sisli · Foggy**, **Akşam · Night**, **Reset weather**, and
+**Pause / Resume** buttons. A weather click pauses Gazebo first, updates both
+render scenes, and leaves physics paused at the current pose. Resume to refresh
+the native camera/HUD. Night clears fog and turns on the attached headlights;
+clicking an active mode or Reset weather restores daytime. No weather action
+restarts Gazebo or resets the vehicle/FSM.
+
+The HUD and Gazebo automatically occupy the left/right halves of the active
+screen work area. See [weather controls and test guide](image_processing/gazebo_ws/WEATHER_CONTROLS.md)
+for renderer details, modified files, service APIs, limitations and tests.
+After pulling this update, use `./start.sh --rebuild-image` once for its Qt/C++
+dependencies. The normal startup command remains `./start.sh`.
+
 ## Components
 
 | Owner | Component | Source |
@@ -23,6 +38,7 @@ system.
 | Yakup | Nine-state FSM, following, lane-change control, braking | `image_processing/python_bridge/fsm_controller.py` |
 | Yakup | Visible destination-lane checks and coordinate transfer | `image_processing/python_bridge/lane_change_support.py` |
 | Yakup | Inverse-BEV HUD and metrics | `image_processing/python_bridge/hud_logger.py` |
+| Yakup | Qt weather controls and paired render plugins | `image_processing/gazebo_ws/src/dash_environment/` and `environment_gui.py` |
 | Yakup | ROS wiring, world, slow vehicle | `image_processing/gazebo_ws/src/dash_lane_tracker/` |
 
 ```text
@@ -62,7 +78,8 @@ This builds the Docker image if missing, cleans stale ROS build/install products
 rebuilds the package, and opens **Gazebo plus the camera / Raw BEV / Enhanced BEV
 HUD** on the oval. There is one launch file: `oval.launch.py`. The bridge starts
 after a 12-second renderer-discovery delay. Default cruise/slow speeds are
-0.5/0.225 m/s. To use the speeds from the completed scenario tests:
+3.2/1.45 m/s, matching Mehmet's latest presentation update. To use the slower
+speeds from the earlier completed scenario tests:
 
 ```bash
 ./start.sh -- cruise_speed_mps:=1.5 slow_speed_mps:=.675
@@ -127,7 +144,7 @@ clearance outside the camera view. In external mode those inputs must be supplie
 by a suitable clearance/lane-identity system.
 
 The packaged calibration projects a nominal planar road using the current
-320x180 windshield camera, HFOV 1.5 rad, and the supplied mounting geometry.
+640x360 windshield camera, HFOV 1.5 rad, and the supplied mounting geometry.
 It spans 16 m laterally and camera-forward distances 5..25 m. Changing camera
 pose, resolution or lens requires a matching calibration and metric scale check.
 Pixels are BGR in the new pipeline, x right / y down; polynomial coefficients
@@ -166,7 +183,8 @@ The repeat also completed all nine states: 6,783 frames over 352.54 s,
 averaging 19.24 valid-frame FPS and 50.92 ms callback latency under GUI/video
 recording load. The final pending-service shutdown fix passed three targeted
 checks. Watch the [40-second processing recording](reports/processing_demo.mp4).
-See [integration verification](reports/INTEGRATION_VERIFICATION.md) for the
+See [weather verification](reports/WEATHER_VERIFICATION.md) for the new runtime
+weather tests and [integration verification](reports/INTEGRATION_VERIFICATION.md) for the earlier
 latest measured results and their limits. One completed run is not evidence
 of long-duration reliability or general-road safety.
 

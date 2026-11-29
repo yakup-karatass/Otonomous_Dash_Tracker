@@ -1,0 +1,50 @@
+{
+  "frames": 3502,
+  "duration_s": 1200.6226265270006,
+  "mean_cte_cm": 48.720142722505784,
+  "max_cte_cm": 196.25103256549923,
+  "average_fps": 2.9168199254499423,
+  "mean_frame_latency_ms": 51.783030083949846,
+  "transitions": [
+    {
+      "time_s": 4257.294603643,
+      "from": "START_LAUNCH",
+      "to": "LANE_KEEP_DASHED"
+    },
+    {
+      "time_s": 4262.231881875,
+      "from": "LANE_KEEP_DASHED",
+      "to": "LANE_KEEP_SOLID"
+    },
+    {
+      "time_s": 4324.426181396,
+      "from": "LANE_KEEP_SOLID",
+      "to": "FOLLOW_SLOW_VEHICLE"
+    },
+    {
+      "time_s": 4590.987563035,
+      "from": "FOLLOW_SLOW_VEHICLE",
+      "to": "OVERTAKE_LANE_CHANGE"
+    },
+    {
+      "time_s": 4694.606108982,
+      "from": "OVERTAKE_LANE_CHANGE",
+      "to": "CRUISE_ADJACENT_LANE"
+    },
+    {
+      "time_s": 4888.648213334,
+      "from": "CRUISE_ADJACENT_LANE",
+      "to": "AVOID_CONE_LANE_CHANGE"
+    },
+    {
+      "time_s": 4960.677148154,
+      "from": "AVOID_CONE_LANE_CHANGE",
+      "to": "FINAL_APPROACH"
+    },
+    {
+      "time_s": 5415.022992404,
+      "from": "FINAL_APPROACH",
+      "to": "STOP_AT_CROSSWALK"
+    }
+  ]
+}

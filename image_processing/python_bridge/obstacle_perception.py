@@ -267,7 +267,16 @@ class ObstaclePerception:
             # A sloping road stripe can have high edge density, but lacks
             # a broad horizontal rear-bumper edge across its lower half.
             bumper = bumper_edges[y+h//2:y+h, x:x+w]
-            if np.count_nonzero(bumper.any(axis=0)) < max(12, .25*w):
+            straight_bumper = bumper.size and np.max(np.count_nonzero(bumper,axis=1)) >= max(12, .35*w)
+            if not straight_bumper and bumper.size:
+                # Accept a tilted but straight bumper on a curved road; reject
+                # broad curved illumination pools from the ego headlights.
+                segments=cv2.HoughLinesP(bumper.astype(np.uint8)*255,1,np.pi/180,18,
+                                         minLineLength=max(18,int(.55*w)),maxLineGap=3)
+                if segments is not None:
+                    straight_bumper=any(abs(x2-x1)>=.5*w and abs(y2-y1)<=.65*max(1,abs(x2-x1))
+                                        for x1,y1,x2,y2 in segments[:,0])
+            if not straight_bumper:
                 continue
             y_max = y + h
             if y_max > best_ymax:

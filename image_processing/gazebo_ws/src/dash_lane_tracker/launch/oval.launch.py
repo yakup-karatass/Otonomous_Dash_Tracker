@@ -1,6 +1,7 @@
 """Integrated oval scenario. Calibration path is required explicitly."""
 from pathlib import Path
-from ament_index_python.packages import get_package_share_directory
+import os
+from ament_index_python.packages import get_package_share_directory, get_package_prefix
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, SetEnvironmentVariable, TimerAction, RegisterEventHandler, EmitEvent
 from launch.conditions import IfCondition, UnlessCondition
@@ -12,6 +13,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     share=Path(get_package_share_directory('dash_lane_tracker'))
+    environment_lib=str(Path(get_package_prefix('dash_environment'))/'lib')
     world=str(share/'worlds/oval_world.sdf')
     headless=LaunchConfiguration('headless')
     controller=Node(package='dash_lane_tracker',executable='scenario_node',output='screen',
@@ -28,8 +30,10 @@ def generate_launch_description():
         DeclareLaunchArgument('headless',default_value='false'),
         DeclareLaunchArgument('show_debug',default_value='true'),
         DeclareLaunchArgument('metrics_directory',default_value='/tmp/dash_metrics'),
+        SetEnvironmentVariable('GZ_SIM_SYSTEM_PLUGIN_PATH',environment_lib+os.pathsep+os.environ.get('GZ_SIM_SYSTEM_PLUGIN_PATH','')),
+        SetEnvironmentVariable('GZ_GUI_PLUGIN_PATH',environment_lib+os.pathsep+os.environ.get('GZ_GUI_PLUGIN_PATH','')),
         SetEnvironmentVariable('GZ_PARTITION','autonomous_dash_tracker'),
-        ExecuteProcess(cmd=['gz','sim','-r',world],condition=UnlessCondition(headless)),
+        ExecuteProcess(cmd=['gz','sim','-r',world,'--gui-config',str(share/'config/environment_gui.config')],condition=UnlessCondition(headless)),
         ExecuteProcess(cmd=['gz','sim','-r','-s','--headless-rendering',world],condition=IfCondition(headless)),
         RegisterEventHandler(OnProcessExit(target_action=controller,on_exit=[EmitEvent(event=Shutdown(reason='Scenario controller exited'))])),
         TimerAction(period=12.,actions=[

@@ -72,6 +72,44 @@
             <diffuse>0.18 0.30 0.36 1</diffuse>
           </material>
         </visual>
+        <light name="headlight_left" type="spot">
+          <pose>2.08 0.6 .18 0 0 0</pose>
+          <diffuse>1 .95 .8 1</diffuse>
+          <specular>1 .95 .8 1</specular>
+          <intensity>0</intensity>
+          <cast_shadows>true</cast_shadows>
+          <direction>1 0 -.06</direction>
+          <attenuation>
+            <range>50</range>
+            <constant>.6</constant>
+            <linear>.015</linear>
+            <quadratic>.002</quadratic>
+          </attenuation>
+          <spot>
+            <inner_angle>.3</inner_angle>
+            <outer_angle>.6</outer_angle>
+            <falloff>1</falloff>
+          </spot>
+        </light>
+        <light name="headlight_right" type="spot">
+          <pose>2.08 -0.6 .18 0 0 0</pose>
+          <diffuse>1 .95 .8 1</diffuse>
+          <specular>1 .95 .8 1</specular>
+          <intensity>0</intensity>
+          <cast_shadows>true</cast_shadows>
+          <direction>1 0 -.06</direction>
+          <attenuation>
+            <range>50</range>
+            <constant>.6</constant>
+            <linear>.015</linear>
+            <quadratic>.002</quadratic>
+          </attenuation>
+          <spot>
+            <inner_angle>.3</inner_angle>
+            <outer_angle>.6</outer_angle>
+            <falloff>1</falloff>
+          </spot>
+        </light>
       </link>
       <link name="front_left_steer_link">
         <pose>1.28 0.91 0.34 0 0 0</pose>
@@ -12979,5 +13017,6 @@
         </collision>
       </link>
     </model>
+    <plugin filename="DashWeatherServer" name="dash::WeatherServer" />
   </world>
 </sdf>

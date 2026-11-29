@@ -177,3 +177,49 @@ smoke run and every child process exited cleanly with code 0 when stopped.
 No simulation remains running after cleanup verification. The oval world and
 current driving algorithms were unchanged, so this cleanup used startup/stream
 checks rather than repeating the two previously completed full scenarios.
+
+### Yakup — 29 November 2026: runtime weather and paired desktop windows
+
+Fetched and fast-forward merged Mehmet's latest branch (`ee99bfd`) into `yakup`
+before development. Inspected the Harmonic 8.11/Ogre2 world, Ackermann vehicle,
+OpenCV HUD, root launcher and ROS/Gazebo bridge. Preserved Mehmet's 640x360
+windshield camera/calibration, launch defaults and existing topic names.
+
+Added a modular native `dash_environment` package, render-thread fog/night
+controls, a persistent Gazebo client and two attached headlights. Replaced the
+HighGUI window shell with PyQt5 while retaining its OpenCV perception/HUD code.
+Sisli/Foggy, Akşam/Night and Reset weather pause first and hold the current
+chassis pose, clock and FSM. Modes are exclusive; active-mode clicks restore
+Day. Normal paused sensors hold their last image until Resume. Added a shared,
+dynamic active-screen layout so HUD and Gazebo open left/right at full usable
+height. Updated Docker dependencies and startup resource/plugin paths.
+
+A real Night sensor test exposed a headlight pool incorrectly detected as a
+near vehicle. Required straight bumper evidence with support for tilted bumpers;
+added recorded-night and rotated-vehicle regressions. Preserved state on duplicate
+paused image timestamps and integrated Qt/ROS shutdown. Callback smoke tests now
+use a separate ROS domain to avoid publishing synthetic commands into a live run.
+
+Live native-button tests passed mode switching, pause/resume, weather reset and
+exact 50/50 geometry at the measured 1920x1080 work area. Six paused transitions
+held exact simulation time/pose; real sensor captures showed fog/night/day
+restoration and retained both lane boundaries. The 31 Python tests, two trajectory
+tests, callback check and three service-shutdown checks passed. Screenshots and
+JSON evidence are in `reports/weather_gui/` and `reports/weather_test/`.
+Implementation details, reproducible commands and honest rendering/WSLg limits
+are in `image_processing/gazebo_ws/WEATHER_CONTROLS.md` and
+`reports/WEATHER_VERIFICATION.md`.
+
+The complete desktop weather run finished all nine actual FSM states and stopped
+at the crosswalk after Foggy final approach and Night on the last curve. It
+processed 3,502 valid frames in 1,200.62 wall seconds (2.92 FPS, 51.78 ms mean
+latency), including pauses/diagnostics under software rendering. All children
+exited cleanly. Full metrics and raw weather-monitor evidence are retained in
+`reports/weather_full_run/`; the verification report explains monitor reattachment,
+isolated callback testing and the limits of the CTE/rate measurements.
+
+The final clean build passed SDF validation and repeated native sensor/transition
+checks on the finished source. An explicitly requested Gazebo world reset from
+Night restored Day at simulation time 0 and the original spawn pose. Weather
+buttons themselves never issue that destructive world reset. Evidence is in
+`reports/weather_reset/`.

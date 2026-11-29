@@ -1,0 +1,201 @@
+{
+  "completed": true,
+  "changes": [
+    {
+      "mode": "fog",
+      "state": "FINAL_APPROACH",
+      "paused_status": {
+        "mode": 1,
+        "paused": true,
+        "sim_time_ns": 98427000000,
+        "position": [
+          -32.259497347061775,
+          25.941839709618314,
+          0.04000034017470433
+        ],
+        "rotation": [
+          1.331088242304355e-07,
+          6.81748621835482e-08,
+          3.13942722330295
+        ],
+        "cameras": 1,
+        "headlights": 2
+      }
+    },
+    {
+      "mode": "night",
+      "state": "FINAL_APPROACH",
+      "paused_status": {
+        "mode": 2,
+        "paused": true,
+        "sim_time_ns": 114610000000,
+        "position": [
+          -64.71540874814173,
+          7.923303787278154,
+          0.0400001630647141
+        ],
+        "rotation": [
+          8.047148383894389e-08,
+          -6.736914006782176e-08,
+          -1.8797656949689974
+        ],
+        "cameras": 1,
+        "headlights": 2
+      }
+    }
+  ],
+  "state_trace": [
+    {
+      "wall_time": 5139.754271915,
+      "state": "FINAL_APPROACH",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": -0.13445563672761698,
+      "left_poly": [
+        -0.0028890200379176195,
+        1.8477541481310042,
+        -53.89054281456082
+      ],
+      "right_poly": [
+        -0.0024594977362441582,
+        1.5630058187278162,
+        148.01038998036998
+      ],
+      "tracking": "poly"
+    },
+    {
+      "wall_time": 5153.362366288,
+      "state": "START_LAUNCH",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": 0.006250000000034817,
+      "left_poly": [
+        3.945528744655577e-17,
+        -5.086540779146623e-15,
+        160.49999999999858
+      ],
+      "right_poly": [
+        3.124811443637348e-16,
+        -1.235974984570547e-13,
+        480.50000000000784
+      ],
+      "tracking": "sliding_window"
+    },
+    {
+      "wall_time": 5153.877603585,
+      "state": "FINAL_APPROACH",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": -0.25934018274754533,
+      "left_poly": [
+        -0.0033031424327797524,
+        2.4452986828292866,
+        -220.03622153076589
+      ],
+      "right_poly": [
+        -0.0029621877353514813,
+        2.144182891671696,
+        -0.8204434131254987
+      ],
+      "tracking": "poly"
+    },
+    {
+      "wall_time": 5153.909306579,
+      "state": "START_LAUNCH",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": 0.006250000000034817,
+      "left_poly": [
+        3.945528744655577e-17,
+        -5.086540779146623e-15,
+        160.49999999999858
+      ],
+      "right_poly": [
+        3.124811443637348e-16,
+        -1.235974984570547e-13,
+        480.50000000000784
+      ],
+      "tracking": "poly"
+    },
+    {
+      "wall_time": 5154.213824802,
+      "state": "FINAL_APPROACH",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": -0.2555579886764061,
+      "left_poly": [
+        -0.003314837118725571,
+        2.4606680101053318,
+        -223.86445945085907
+      ],
+      "right_poly": [
+        -0.0029747450986338506,
+        2.158565200055098,
+        -4.245311586763427
+      ],
+      "tracking": "poly"
+    },
+    {
+      "wall_time": 5415.074631363,
+      "state": "STOP_AT_CROSSWALK",
+      "reason": "",
+      "finished": false,
+      "divider_type": "DASHED",
+      "offset_m": -1.232958494432378,
+      "left_poly": [
+        -0.0033823669254874895,
+        2.659610171881027,
+        -327.8636785231183
+      ],
+      "right_poly": [
+        -0.003384551228203504,
+        2.659669741383721,
+        -168.11319151586343
+      ],
+      "tracking": "single_fallback"
+    },
+    {
+      "wall_time": 5427.829339111,
+      "state": "STOP_AT_CROSSWALK",
+      "reason": "",
+      "finished": true,
+      "divider_type": "SOLID",
+      "offset_m": -1.9489160993236492,
+      "left_poly": [
+        -0.003837644163172715,
+        1.806650073121866,
+        8.30269705798058
+      ],
+      "right_poly": [
+        -0.003837651829986788,
+        1.806650081040011,
+        168.05269705881892
+      ],
+      "tracking": "single_fallback"
+    },
+    {
+      "wall_time": 5428.122415971,
+      "state": "STOP_AT_CROSSWALK",
+      "reason": "",
+      "finished": true,
+      "divider_type": "SOLID",
+      "offset_m": -2.7072909540046823,
+      "left_poly": [
+        -0.0034528242910670274,
+        1.7013499075898588,
+        -33.778174030941315
+      ],
+      "right_poly": [
+        -0.003452830947590749,
+        1.7013499139243748,
+        125.9718259696603
+      ],
+      "tracking": "single_fallback"
+    }
+  ]
+}

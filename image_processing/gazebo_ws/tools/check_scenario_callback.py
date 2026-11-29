@@ -1,4 +1,6 @@
-import json, sys
+import json, os, sys
+# A callback smoke test must never publish commands/status into a live scenario.
+os.environ["ROS_DOMAIN_ID"] = "79"
 from pathlib import Path
 import numpy as np
 import rclpy
@@ -18,6 +20,12 @@ for i in range(10):
     msg.header.stamp.nanosec=i*50000000
     node.image(msg)
 assert node.controller.speed>0, 'controller did not command forward motion'
-print('ROS camera callback integration passed, speed',node.controller.speed)
+from fsm_controller import State
+node.controller.state=State.FINAL_APPROACH
+saved_speed=node.controller.speed
+node.image(msg)
+assert node.controller.state==State.FINAL_APPROACH, 'duplicate paused frame reset FSM'
+assert node.controller.speed==saved_speed, 'duplicate paused frame advanced control'
+print('ROS callback and duplicate-timestamp state preservation passed, speed',node.controller.speed)
 node.destroy_node()
 rclpy.shutdown()

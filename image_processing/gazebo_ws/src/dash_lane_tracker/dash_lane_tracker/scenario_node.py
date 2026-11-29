@@ -55,6 +55,10 @@ class ScenarioNode(Node):
         self.clearance=False
         self.clearance_stamp=0.
         self.exported=False
+        self.display=None
+        self.environment_paused=False
+        self.last_visual_state=None
+        self.last_visual_command=None
         self.cmd=self.create_publisher(Twist,'/cmd_vel',10)
         self.status=self.create_publisher(String,'/scenario/status',10)
         self.create_subscription(Image,'/camera/image',self.image,qos_profile_sensor_data)
@@ -65,7 +69,11 @@ class ScenarioNode(Node):
 
     def finish(self):
         self.cmd.publish(Twist())
-        raise SystemExit(0)
+        if self.display is not None:
+            from PyQt5.QtWidgets import QApplication
+            QApplication.instance().quit()
+        else:
+            raise SystemExit(0)
 
     def odom(self,msg):
         self.speed=msg.twist.twist.linear.x
@@ -86,9 +94,20 @@ class ScenarioNode(Node):
         start=time.monotonic()
         stamp=msg.header.stamp.sec+msg.header.stamp.nanosec*1e-9
         dt=stamp-self.last_stamp if self.last_stamp is not None else .05
-        self.last_stamp=stamp
         self.last_image=start
-        if dt<=0 or dt>.5:
+        # A paused renderer can publish the same timestamp to preview weather.
+        # Repaint without advancing filters/FSM or resetting lane-change state.
+        if dt==0:
+            if self.display is not None and self.last_visual_state is not None:
+                try:
+                    frame=self.bridge.imgmsg_to_cv2(msg,desired_encoding='bgr8')
+                    processed=self.preprocessor.process(frame)
+                    self.display.set_frame(render_hud(frame,processed,self.last_visual_state,self.last_visual_command,self.preprocessor.M_inv,self.speed,0))
+                except Exception as exc:
+                    self.get_logger().error(f'Paused preview failed: {exc}')
+            return
+        self.last_stamp=stamp
+        if dt<0:
             self.controller.reset()
             self.perception.reset()
             self.current_lane='RIGHT'
@@ -96,6 +115,7 @@ class ScenarioNode(Node):
             self.clearance_stamp=0.
             self.cmd.publish(Twist())
             return
+        dt=min(dt,.5)
         try:
             frame=self.bridge.imgmsg_to_cv2(msg,desired_encoding='bgr8')
             processed=self.preprocessor.process(frame)
@@ -139,8 +159,10 @@ class ScenarioNode(Node):
                 'finished':command.finished,'divider_type':state['divider_type'], 'offset_m':state['lane_center_offset_m'], 'left_poly':state['left_poly'], 'right_poly':state['right_poly'], 'tracking':state['debug_overlays']['tracking_mode']})))
             if self.get_parameter('show_debug').value:
                 hud=render_hud(frame,processed,state,command,self.preprocessor.M_inv,self.speed,1/dt)
-                cv2.imshow('Oval scenario',hud)
-                cv2.waitKey(1)
+                self.last_visual_state=state
+                self.last_visual_command=command
+                if self.display is not None:
+                    self.display.set_frame(hud)
             if command.finished and not self.exported:
                 self.metrics.export(self.get_parameter('metrics_directory').value,self.controller.transitions)
                 self.exported=True
@@ -154,10 +176,28 @@ def main():
     rclpy.init()
     node=ScenarioNode()
     try:
-        rclpy.spin(node)
+        if node.get_parameter('show_debug').value:
+            from PyQt5 import QtWidgets,QtCore
+            from .environment_gui import ScenarioWindow
+            application=QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
+            node.display=ScenarioWindow(node)
+            timer=QtCore.QTimer()
+            def spin_ros():
+                try:
+                    rclpy.spin_once(node,timeout_sec=0)
+                except (KeyboardInterrupt,ExternalShutdownException):
+                    timer.stop()
+                    application.quit()
+            timer.timeout.connect(spin_ros)
+            timer.start(10)
+            application.exec_()
+        else:
+            rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        if node.display is not None:
+            node.display.shutdown()
         if rclpy.ok():
             node.cmd.publish(Twist())
         node.destroy_node()

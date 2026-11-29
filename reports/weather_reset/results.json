@@ -1,0 +1,166 @@
+{
+  "day": {
+    "status": {
+      "mode": 0,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "fog": {
+    "status": {
+      "mode": 1,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "night": {
+    "status": {
+      "mode": 2,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "night_toggle_day": {
+    "status": {
+      "mode": 0,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "fog_again": {
+    "status": {
+      "mode": 1,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "fog_toggle_day": {
+    "status": {
+      "mode": 0,
+      "paused": true,
+      "sim_time_ns": 6040000000,
+      "position": [
+        -34.8808245200674,
+        -26.014344308054287,
+        0.006042708306044808
+      ],
+      "rotation": [
+        -8.628770832069268e-10,
+        6.218177707130206e-07,
+        -0.003312616966335729
+      ],
+      "cameras": 1,
+      "headlights": 2
+    }
+  },
+  "day_camera": {
+    "mean_rgb": 154.13179108796297,
+    "lane_tracking": "sliding_window"
+  },
+  "fog_camera": {
+    "mean_rgb": 177.70159143518518,
+    "lane_tracking": "sliding_window"
+  },
+  "night_camera": {
+    "mean_rgb": 40.78560474537037,
+    "lane_tracking": "sliding_window"
+  },
+  "restored_day_camera": {
+    "mean_rgb": 154.0327589699074,
+    "lane_tracking": "sliding_window"
+  },
+  "resumed": {
+    "mode": 0,
+    "paused": false,
+    "sim_time_ns": 7079000000,
+    "position": [
+      -32.2412787721571,
+      -26.012317685848632,
+      0.007088808973659155
+    ],
+    "rotation": [
+      -3.8613388127934056e-09,
+      6.309620277896616e-07,
+      0.004498928144874099
+    ],
+    "cameras": 1,
+    "headlights": 2
+  },
+  "explicit_world_reset": {
+    "mode": 0,
+    "paused": true,
+    "sim_time_ns": 0,
+    "position": [
+      -38,
+      -26,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "cameras": 1,
+    "headlights": 2
+  }
+}
