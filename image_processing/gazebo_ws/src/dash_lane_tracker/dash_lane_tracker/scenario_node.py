@@ -79,7 +79,7 @@ class ScenarioNode(Node):
             self.current_lane=msg.data
 
     def watchdog(self):
-        if time.monotonic()-self.last_image>.5:
+        if time.monotonic()-self.last_image>1.5:
             self.cmd.publish(Twist())
 
     def image(self,msg):
