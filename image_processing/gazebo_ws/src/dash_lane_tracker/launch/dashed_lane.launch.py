@@ -38,5 +38,7 @@ def generate_launch_description():
                  additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
             Node(package="dash_lane_tracker", executable="gazebo_lane_node", output="screen",
                  additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
+            Node(package="dash_lane_tracker", executable="overtaking_policy_node", output="screen",
+                 additional_env={"GZ_PARTITION": "autonomous_dash_tracker"}),
         ]),
     ])

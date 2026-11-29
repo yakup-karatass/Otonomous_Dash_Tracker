@@ -14,5 +14,10 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    entry_points={"console_scripts": ["gazebo_lane_node = dash_lane_tracker.gazebo_lane_node:main"]},
+    entry_points={
+        "console_scripts": [
+            "gazebo_lane_node = dash_lane_tracker.gazebo_lane_node:main",
+            "overtaking_policy_node = dash_lane_tracker.overtaking_policy_node:main",
+        ]
+    },
 )

@@ -46,8 +46,8 @@ def ipm_transform(frame):
 def _ipm_matrix(h, w):
     # Sırasıyla: Sol Alt, Sağ Alt, Sağ Üst, Sol Üst
     src = np.float32([
-        [0.00 * w, 0.25 * h], [1.00 * w, 0.25 * h],
-        [0.66 * w, 0.15 * h], [0.34 * w, 0.15 * h],
+        [0.09 * w, 0.24 * h], [0.91 * w, 0.24 * h],
+        [0.62 * w, 0.15 * h], [0.38 * w, 0.15 * h],
     ])
     dst = np.float32([[160, BEV_H], [480, BEV_H], [480, 0], [160, 0]])
     return cv2.getPerspectiveTransform(src, dst)
@@ -122,65 +122,250 @@ def low_level_enhance(bev_rgb):
 
 
 # ==========================================================================
-# 3. Lane extraction
+# 3. Lane extraction & temporal marking classification
 # ==========================================================================
-def lane_extraction(img, cond="day"):
-    """Returns (lx, ly, rx, ry, lane_type, mask)."""
-    H, W = img.shape[:2]
-    hsv = cv2.cvtColor(img, cv2.COLOR_RGB2HSV)       # H 0..179, S,V 0..255
-    v_thresh = 130 if cond == "night" else 191
-    white = cv2.inRange(hsv, (0, 0, v_thresh), (179, 63, 255))
-    yellow = cv2.inRange(hsv, (18, 70 if cond == "night" else 90, 80 if cond == "night" else 102), (36, 255, 255))
-    mask = cv2.bitwise_or(white, yellow) > 0
-    mask[: round(0.05 * H)] = False
+class MarkingClassifier:
+    """Temporal Solid vs. Dashed road-marking classifier with hysteresis.
 
-    hist = mask[H // 2:].sum(axis=0)
+    Accumulates per-frame vertical coverage and internal-gap evidence over a
+    sliding window so that a single missing segment, brief occlusion, or
+    glare/noise frame cannot flip a confirmed label.
+    """
+
+    def __init__(self, window=15, solid_to_dashed_ratio=0.70,
+                 dashed_to_solid_ratio=0.60, min_confirm_frames=5,
+                 max_miss_frames=10):
+        self.window = window
+        self.solid_to_dashed_ratio = solid_to_dashed_ratio
+        self.dashed_to_solid_ratio = dashed_to_solid_ratio
+        self.min_confirm_frames = min_confirm_frames
+        self.max_miss_frames = max_miss_frames
+        self.reset()
+
+    def reset(self):
+        self.history = []          # recent valid frame votes ("Solid" | "Dashed")
+        self.miss_streak = 0
+        self.label = "Unknown"
+
+    def update(self, frame_vote):
+        """Update temporal state with a single-frame vote ('Solid', 'Dashed', or None)."""
+        if frame_vote is None:
+            self.miss_streak += 1
+            if self.miss_streak >= self.max_miss_frames or not self.history:
+                self.label = "Unknown"
+            elif self.label == "Dashed" and self.miss_streak >= self.min_confirm_frames:
+                # Fail-safe: never retain Dashed through sustained dropout.
+                self.label = "Unknown"
+            return self.label
+
+        self.miss_streak = 0
+        self.history.append(frame_vote)
+        if len(self.history) > self.window:
+            self.history.pop(0)
+
+        n = len(self.history)
+        dashed_count = self.history.count("Dashed")
+        solid_count = self.history.count("Solid")
+        dashed_ratio = dashed_count / n
+        solid_ratio = solid_count / n
+
+        if self.label == "Unknown":
+            # Cold start: adopt initial evidence immediately, then stabilize.
+            self.label = frame_vote
+        elif self.label == "Solid":
+            # Require sustained dashed evidence (and last 3 frames dashed) to leave Solid.
+            recent_dashed = n >= 3 and all(v == "Dashed" for v in self.history[-3:])
+            if n >= self.min_confirm_frames and dashed_ratio >= self.solid_to_dashed_ratio and recent_dashed:
+                self.label = "Dashed"
+        elif self.label == "Dashed":
+            # Transition back to conservative Solid once sustained solid evidence arrives.
+            recent_solid = n >= 2 and all(v == "Solid" for v in self.history[-2:])
+            if n >= 3 and solid_ratio >= self.dashed_to_solid_ratio and recent_solid:
+                self.label = "Solid"
+
+        return self.label
+
+
+_default_classifier = MarkingClassifier()
+
+
+def reset_lane_classifier():
+    """Reset the module-level temporal marking classifier."""
+    _default_classifier.reset()
+
+
+def _boundary_continuity(ys, H, top_cut, min_gap_rows=6):
+    """Return (row_coverage, internal_gaps) for a boundary's y-coordinates, or None."""
+    if len(ys) < 25:
+        return None
+    span = H - top_cut
+    if span <= 0:
+        return None
+    occ = np.bincount(np.clip(ys, 0, H - 1), minlength=H)[top_cut:] > 0
+    occupied_rows = np.flatnonzero(occ)
+    if len(occupied_rows) == 0:
+        return None
+
+    row_coverage = float(occ.mean())
+    first, last = int(occupied_rows[0]), int(occupied_rows[-1])
+    # Count contiguous unoccupied row runs of length >= min_gap_rows strictly
+    # between the first and last occupied row.
+    internal_gaps = 0
+    gap_len = 0
+    for is_on in occ[first + 1:last]:
+        if not is_on:
+            gap_len += 1
+        else:
+            if gap_len >= min_gap_rows:
+                internal_gaps += 1
+            gap_len = 0
+    if gap_len >= min_gap_rows:
+        internal_gaps += 1
+    return row_coverage, internal_gaps
+
+
+def _classify_frame_markings(ly, ry, H, top_cut):
+    """Classify a single BEV frame's lane markings as 'Solid', 'Dashed', or None."""
+    stats = []
+    for ys in (ly, ry):
+        st = _boundary_continuity(ys, H, top_cut)
+        if st is not None:
+            stats.append(st)
+    if not stats:
+        return None
+
+    side_votes = []
+    for coverage, gaps in stats:
+        if coverage >= 0.80 and gaps == 0:
+            side_votes.append("Solid")
+        elif (coverage < 0.74 and gaps >= 1) or coverage < 0.55:
+            side_votes.append("Dashed")
+        else:
+            # Ambiguous (e.g. high coverage with 1 small occlusion gap): lean conservative Solid.
+            side_votes.append("Solid")
+
+    if "Solid" in side_votes and "Dashed" in side_votes:
+        # Conservative tie-break when only one side appears broken.
+        return "Solid"
+    return side_votes[0]
+
+
+def _pick_ego_peak(hist, prefer_high_x, min_peak=12, rel_thresh=0.25):
+    """Pick the strong histogram peak closest to the ego-lane centerline."""
+    peak_val = int(hist.max()) if len(hist) else 0
+    if peak_val == 0:
+        return 0, 0
+    thresh = max(min_peak, int(peak_val * rel_thresh))
+    # Smooth slightly with a 9-px boxcar so split peaks merge cleanly.
+    kernel = np.ones(9, dtype=np.float32) / 9.0
+    sm = np.convolve(hist.astype(np.float32), kernel, mode="same")
+    # Find contiguous intervals above threshold.
+    above = hist >= thresh
+    if not np.any(above):
+        idx = int(np.argmax(hist))
+        return idx, peak_val
+    # Group contiguous runs separated by <= 15 px
+    xs = np.flatnonzero(above)
+    clusters = [[xs[0], xs[0]]]
+    for x in xs[1:]:
+        if x - clusters[-1][1] <= 18:
+            clusters[-1][1] = x
+        else:
+            clusters.append([x, x])
+    chosen = clusters[-1] if prefer_high_x else clusters[0]
+    lo, hi = chosen[0], chosen[1] + 1
+    best_x = lo + int(np.argmax(sm[lo:hi]))
+    return best_x, int(hist[best_x])
+
+
+def lane_extraction(img, cond="day", classifier=None):
+    """Extract lane boundary pixels and temporally classified marking type.
+
+    Uses a multi-scale horizontal ridge detector (brighter than both left and
+    right asphalt neighbors) combined with white/yellow HSV gating so wide
+    bright off-road regions and glare blobs are rejected while thin markings
+    remain visible across day, night, and fog.
+
+    Returns (lx, ly, rx, ry, lane_type, mask).
+    """
+    H, W = img.shape[:2]
+    top_cut = round(0.05 * H)
+
+    # 1. Color gating: white (low saturation) or yellow road paint
+    hsv = cv2.cvtColor(img, cv2.COLOR_RGB2HSV)
+    h_ch, s_ch, v_ch = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    color_ok = (s_ch <= 95) | ((h_ch >= 15) & (h_ch <= 38) & (s_ch >= 55))
+
+    # 2. Bidirectional symmetric horizontal ridge response (rejects step edges & wide glare)
+    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    smooth = cv2.GaussianBlur(gray, (3, 3), 0).astype(np.int16)
+    ridge = np.zeros_like(smooth)
+    for d in (8, 14):
+        if W > 2 * d:
+            left_diff = smooth[:, d:-d] - smooth[:, :-2 * d]
+            right_diff = smooth[:, d:-d] - smooth[:, 2 * d:]
+            asym = np.abs(smooth[:, :-2 * d] - smooth[:, 2 * d:])
+            r = np.minimum(left_diff, right_diff)
+            r[asym > 60] = 0
+            np.maximum(ridge[:, d:-d], r, out=ridge[:, d:-d])
+
+    # Exclude black IPM warp-padding borders so border transitions don't trigger
+    valid = (gray > 5).astype(np.uint8)
+    valid_eroded = cv2.erode(
+        valid, np.ones((1, 31), np.uint8),
+        borderType=cv2.BORDER_CONSTANT, borderValue=1,
+    ) > 0
+
+    ridge_thresh = 18 if cond == "night" else 25
+    v_floor = 25 if cond == "night" else 65
+    raw_mask = (ridge >= ridge_thresh) & (v_ch >= v_floor) & color_ok & valid_eroded
+    raw_mask[:top_cut] = False
+
+    # Light morphological opening to remove isolated 1-2 px noise speckles
+    mask = cv2.morphologyEx(
+        raw_mask.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 2), np.uint8)
+    ) > 0
+
+    # 3. Sliding-window pixel association (prefer innermost strong ego-lane peak)
     mid = W // 2
-    xl = int(np.argmax(hist[:mid])); pl = hist[xl]
-    xr = int(np.argmax(hist[mid:])) + mid; pr = hist[xr]
-    if pl == 0: xl = round(0.25 * W)
-    if pr == 0: xr = round(0.75 * W)
+    hist = mask[H // 3:].sum(axis=0)
+    hist_l = hist[:mid] if hist[:mid].max() > 0 else mask.sum(axis=0)[:mid]
+    hist_r = hist[mid:] if hist[mid:].max() > 0 else mask.sum(axis=0)[mid:]
+
+    xl, pl = _pick_ego_peak(hist_l, prefer_high_x=True)
+    xr_rel, pr = _pick_ego_peak(hist_r, prefer_high_x=False)
+    xr = xr_rel + mid
+    if pl == 0:
+        xl = round(0.25 * W)
+    if pr == 0:
+        xr = round(0.75 * W)
 
     n_win = 9
     win_h = H // n_win
-    margin, minpix = round(0.08 * W), 20
+    margin, minpix = round(0.08 * W), 15
     yy, xx = np.nonzero(mask)
-    L = np.zeros(yy.shape, bool); R = np.zeros(yy.shape, bool)
-    covered = 0
+    L = np.zeros(yy.shape, bool)
+    R = np.zeros(yy.shape, bool)
     for k in range(n_win):
         y1, y2 = H - (k + 1) * win_h, H - k * win_h
         in_y = (yy >= y1) & (yy < y2)
         in_l = in_y & (np.abs(xx - xl) < margin)
         in_r = in_y & (np.abs(xx - xr) < margin)
-        L |= in_l; R |= in_r
+        L |= in_l
+        R |= in_r
         if in_l.sum() > minpix:
-            xl = int(xx[in_l].mean()); covered += 1
+            xl = int(xx[in_l].mean())
         if in_r.sum() > minpix:
             xr = int(xx[in_r].mean())
-            
-    # --- YENİ EKLENEN ZAMANSAL KANIT (TEMPORAL EVIDENCE) KODU ---
-    # Fonksiyonun kendi üzerinde bir hafıza listesi oluştur (yoksa)
-    if not hasattr(lane_extraction, 'type_history'):
-        lane_extraction.type_history = []
-        
-    # Sadece bu anlık karedeki durum
-    current_type = "Solid" if covered >= 0.8 * n_win else "Dashed"
-    
-    # Hafızaya ekle ve boyutu 15 karede (0.5 saniye) sabit tut
-    lane_extraction.type_history.append(current_type)
-    if len(lane_extraction.type_history) > 15:
-        lane_extraction.type_history.pop(0)
-        
-    # Karar mekanizması: Eğer son 15 karenin içinde %30'dan fazla "Solid" varsa, 
-    # bu şerit muhtemelen hala düzdür (ufak tefek kopmalar veya kısa kesiklikler yoksayılır).
-    solid_count = lane_extraction.type_history.count("Solid")
-    if solid_count >= len(lane_extraction.type_history) * 0.3:
-        lane_type = "Solid"
-    else:
-        lane_type = "Dashed"
-    # -------------------------------------------------------------
 
-    return xx[L], yy[L], xx[R], yy[R], lane_type, mask
+    lx, ly, rx, ry = xx[L], yy[L], xx[R], yy[R]
+
+    # 4. Temporal marking classification
+    clf = _default_classifier if classifier is None else classifier
+    frame_vote = _classify_frame_markings(ly, ry, H, top_cut)
+    lane_type = clf.update(frame_vote)
+
+    return lx, ly, rx, ry, lane_type, mask
 
 
 # ==========================================================================
@@ -320,41 +505,110 @@ class LaneController:
 # 5. HUD (debug only)
 # ==========================================================================
 def hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem):
+    """Render debug HUD on camera RGB frame: mask, boundaries, corridor,
+    marking type, lateral offset, and vehicle commands.
+    """
     out = frame_rgb.copy()
-    
-    # 1. Maskeyi ekrana bindir (Mavi tonunda)
-    if 'mask' in telem and telem['mask'] is not None:
-        mask_bev = np.zeros((360, 640), dtype=np.uint8)
-        mask_bev[telem['mask']] = 255
-        mask_cam = cv2.warpPerspective(mask_bev, M, (out.shape[1], out.shape[0]), flags=cv2.WARP_INVERSE_MAP) > 0
-        out[mask_cam, 0] = 255  # Maske piksellerini mavi yap
+    H_cam, W_cam = out.shape[:2]
+    l_type = telem.get("lane_type", "Unknown")
 
-    # 2. Şerit sınırlarını (boundaries) ve koridoru çiz
-    if len(ly) > 15 and len(ry) > 15:
-        ys = np.arange(360, dtype=np.float64)
-        pl = np.polyfit(ly.astype(np.float64), lx.astype(np.float64), 2)
-        pr = np.polyfit(ry.astype(np.float64), rx.astype(np.float64), 2)
-        poly = np.vstack([np.c_[np.polyval(pl, ys), ys],
-                          np.c_[np.polyval(pr, ys), ys][::-1]]).astype(np.int32)
-        corridor = np.zeros((360, 640), np.uint8)
-        cv2.fillPoly(corridor, [poly], 255)
-        
-        # Sınır çizgilerini kırmızı ile vurgula
-        cv2.polylines(corridor, [poly], True, 150, 4)
-        
-        back = cv2.warpPerspective(corridor, M, (out.shape[1], out.shape[0]),
-                                   flags=cv2.WARP_INVERSE_MAP) > 0
-        g = out[..., 1].astype(np.float32)
-        g[back] = np.minimum(255, g[back] * 0.5 + 120)
-        out[..., 1] = g.astype(np.uint8)
-        
-    # 3. Metin bilgisini (HUD Text) çizgi tipi (lane_type) ile güncelle
-    l_type = telem.get('lane_type', 'Unknown')
-    txt = (f"{telem['condition']} | Type: {l_type} | steer {telem['steer']:+.2f} | thr {telem['throttle']:.2f}"
-           f" | R {telem['radius']:.0f}m | off {telem['offset']:+.2f}m")
-    cv2.rectangle(out, (0, 0), (out.shape[1], 14), (0, 0, 0), -1)
-    cv2.putText(out, txt, (2, 10), cv2.FONT_HERSHEY_SIMPLEX, 0.32, (255, 255, 255), 1, cv2.LINE_AA)
-    
+    # 1. Segmentation mask overlay (warped back from BEV to camera view, cyan tint)
+    mask = telem.get("mask")
+    if mask is not None and mask.shape[:2] == (BEV_H, BEV_W):
+        mask_bev = np.zeros((BEV_H, BEV_W), dtype=np.uint8)
+        mask_bev[mask > 0] = 255
+        mask_cam = cv2.warpPerspective(
+            mask_bev, M, (W_cam, H_cam), flags=cv2.WARP_INVERSE_MAP
+        ) > 127
+        if np.any(mask_cam):
+            blend = out[mask_cam].astype(np.float32) * 0.45 + np.array([0.0, 210.0, 255.0]) * 0.55
+            out[mask_cam] = np.clip(blend, 0, 255).astype(np.uint8)
+
+    # 2. Fitted boundaries & lane corridor (safely guarded against degenerate fits)
+    cL = _fit_lane(lx, ly)
+    cR = _fit_lane(rx, ry)
+    ys = np.arange(BEV_H, dtype=np.float64)
+
+    if cL is not None and cR is not None:
+        pts_l = np.c_[np.clip(np.polyval(cL, ys), 0, BEV_W - 1), ys].astype(np.int32)
+        pts_r = np.c_[np.clip(np.polyval(cR, ys), 0, BEV_W - 1), ys].astype(np.int32)
+        poly = np.vstack([pts_l, pts_r[::-1]])
+        corridor_bev = np.zeros((BEV_H, BEV_W), dtype=np.uint8)
+        cv2.fillPoly(corridor_bev, [poly], 255)
+        corridor_cam = cv2.warpPerspective(
+            corridor_bev, M, (W_cam, H_cam), flags=cv2.WARP_INVERSE_MAP
+        ) > 127
+        if np.any(corridor_cam):
+            tint = np.array([40.0, 220.0, 90.0]) if l_type == "Dashed" else np.array([40.0, 175.0, 130.0])
+            blend = out[corridor_cam].astype(np.float32) * 0.72 + tint * 0.28
+            out[corridor_cam] = np.clip(blend, 0, 255).astype(np.uint8)
+
+    # Draw distinct left/right boundary curves in BEV and warp back to camera view
+    bound_bev = np.zeros((BEV_H, BEV_W), dtype=np.uint8)
+    for coeff in (cL, cR):
+        if coeff is not None:
+            pts = np.c_[np.clip(np.polyval(coeff, ys), 0, BEV_W - 1), ys].astype(np.int32)
+            cv2.polylines(bound_bev, [pts], False, 255, 6)
+    if np.any(bound_bev):
+        bound_cam = cv2.warpPerspective(
+            bound_bev, M, (W_cam, H_cam), flags=cv2.WARP_INVERSE_MAP
+        ) > 127
+        bound_color = (255, 215, 0) if l_type == "Dashed" else (255, 70, 50)
+        out[bound_cam] = bound_color
+
+    # 3. Telemetry banner: condition, marking badge, offset, curvature, commands
+    scale = max(0.32, min(0.55, W_cam / 1150.0))
+    thick = 1 if W_cam < 500 else 2
+    banner_h = max(28, int(round(H_cam * 0.12)))
+    banner = out[:banner_h].astype(np.float32) * 0.28
+    out[:banner_h] = banner.astype(np.uint8)
+
+    # Color-coded marking type badge (RGB)
+    badge_colors = {
+        "Dashed": (30, 180, 75),
+        "Solid": (210, 55, 45),
+        "Unknown": (110, 110, 115),
+    }
+    badge_rgb = badge_colors.get(l_type, (110, 110, 115))
+    badge_w = max(56, int(round(W_cam * 0.14)))
+    cv2.rectangle(out, (3, 3), (3 + badge_w, banner_h - 4), badge_rgb, -1)
+    cv2.putText(
+        out, l_type.upper(), (6, int(banner_h * 0.68)),
+        cv2.FONT_HERSHEY_SIMPLEX, scale * 0.95, (255, 255, 255), thick, cv2.LINE_AA,
+    )
+
+    cond = telem.get("condition", "?")
+    steer = float(telem.get("steer", 0.0))
+    thr = float(telem.get("throttle", 0.0))
+    radius = float(telem.get("radius", 1e4))
+    offset = float(telem.get("offset", 0.0))
+    tx0 = badge_w + 8
+
+    line1 = f"{cond.upper()} | off {offset:+.2f}m | R {radius:.0f}m"
+    if "cmd_linear" in telem and "cmd_angular" in telem:
+        line2 = (f"steer {steer:+.2f} thr {thr:.2f} | "
+                 f"v {telem['cmd_linear']:.2f}m/s w {telem['cmd_angular']:+.2f}rad/s")
+    else:
+        line2 = f"cmd: steer {steer:+.2f} | thr {thr:.2f}"
+
+    y1 = max(11, int(banner_h * 0.42))
+    y2 = max(22, int(banner_h * 0.86))
+    cv2.putText(out, line1, (tx0, y1), cv2.FONT_HERSHEY_SIMPLEX, scale,
+                (245, 245, 245), 1, cv2.LINE_AA)
+    cv2.putText(out, line2, (tx0, y2), cv2.FONT_HERSHEY_SIMPLEX, scale,
+                (180, 235, 255), 1, cv2.LINE_AA)
+
+    # Compact steering indicator bar on the right side of the banner
+    bar_w = max(44, int(round(W_cam * 0.13)))
+    bar_x1 = W_cam - bar_w - 6
+    bar_x2 = W_cam - 6
+    bar_mid = (bar_x1 + bar_x2) // 2
+    bar_y = banner_h // 2
+    cv2.line(out, (bar_x1, bar_y), (bar_x2, bar_y), (140, 140, 140), 2)
+    cv2.line(out, (bar_mid, bar_y - 4), (bar_mid, bar_y + 4), (220, 220, 220), 1)
+    knob_x = int(round(bar_mid + _clamp(steer, -1.0, 1.0) * (bar_w / 2.0)))
+    cv2.circle(out, (knob_x, bar_y), 4, (0, 225, 255), -1)
+
     return out
 
 
@@ -364,28 +618,38 @@ def hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem):
 class LanePipeline:
     def __init__(self, show_debug=False):
         self.ctrl = LaneController()
+        self.classifier = MarkingClassifier()
         self.show_debug = show_debug
+        self.last_lane_type = "Unknown"
+        self.last_mask = None
+        self.last_hud = None
 
     def reset(self):
         self.ctrl.reset()
+        self.classifier.reset()
+        self.last_lane_type = "Unknown"
+        self.last_mask = None
+        self.last_hud = None
 
     def process(self, frame_rgb, speed, dt):
         """Returns (steer, throttle, radius, offset, condition, loop_ms, target_speed)."""
         t0 = time.perf_counter()
         bev, M = ipm_transform(frame_rgb)
         enh, cond = low_level_enhance(bev)
-        
-        # YENİ: _lane_type ve _ yerine değişkenleri yakalıyoruz
-        lx, ly, rx, ry, lane_type, mask = lane_extraction(enh, cond=cond)
-        
+
+        lx, ly, rx, ry, lane_type, mask = lane_extraction(
+            enh, cond=cond, classifier=self.classifier)
+        self.last_lane_type = lane_type
+        self.last_mask = mask
+
         steer, thr, radius, offset, info = self.ctrl.update(
             lx, ly, rx, ry, dt, bev.shape[:2], speed=speed, target_speed=20.0)
-            
+
         if self.show_debug:
-            # YENİ: lane_type ve mask değerlerini telem sözlüğüne ekliyoruz
-            telem = dict(condition=cond, steer=steer, throttle=thr, radius=radius, 
+            telem = dict(condition=cond, steer=steer, throttle=thr, radius=radius,
                          offset=offset, lane_type=lane_type, mask=mask)
             vis = hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem)
+            self.last_hud = vis
             cv2.imshow("lane debug", cv2.cvtColor(vis, cv2.COLOR_RGB2BGR))
             cv2.waitKey(1)
         ms = (time.perf_counter() - t0) * 1000

@@ -4,7 +4,7 @@ import numpy as np
 # Kaydırıcılar hareket ettikçe çalışacak boş fonksiyon
 def bos(x): pass
 
-img = cv2.imread('/workspace/kalibrasyon.png')
+img = cv2.imread('/workspace/image_processing/python_bridge/tools/kalibrasyon.png')
 h, w = img.shape[:2]
 
 # Arayüz penceresini oluştur
