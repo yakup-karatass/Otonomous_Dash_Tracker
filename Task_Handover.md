@@ -222,3 +222,22 @@ The task descriptions and ownership above remain the source of truth. Use the fo
 5. **State and command integration:** `FINAL_APPROACH` is state 8, with crosswalk detection armed; `STOP_AT_CROSSWALK` is state 9. Agree on velocity/yaw-rate units and signs, lane-change completion criteria, lane identity during a maneuver, and the source of adjacent-lane clearance. Dashed markings alone do not establish that the adjacent lane is clear. Use one authoritative publisher for `/cmd_vel`; the existing policy node publishes `/overtaking/decision`, not vehicle commands. Preserve or explicitly replace the existing camera watchdog and stop behavior when wiring the new controller.
 6. **Early handoff and reproducibility:** Alongside the enhanced video, share raw camera frames, frame rate, image dimensions, calibration matrices and scale, lane width, camera pose, coordinate conventions, track version, and representative labeled frames for each scenario. Store bulky recordings outside Git and share their location and revision. A BEV scale for road-plane pixels must be validated before using it as an obstacle distance.
 7. **Integration checks:** Each owner runs their module tests and shares commands, dependencies, results, and known limitations. Jointly check the contract using recorded frames and mock perception states, then build the ROS package and run the full Gazebo scenario, including missing/stale inputs, divider transitions, lane changes, and stopping. Resolve conflicts together and rerun affected checks on the merged commit; record the commit and measured results.
+
+
+## Implementation verification — 29 November 2026
+
+The assignments above are preserved. The integrated entry point is now
+`ros2 launch dash_lane_tracker oval.launch.py`. Yakup's implementation adds
+`image_processing/python_bridge/lane_change_support.py` for visible destination
+corridor checks and lane-reference transfer in the isolated course. The ROS
+adapter is `scenario_node.py`; `gazebo_lane_node.py` remains the legacy
+straight-road adapter. The supplied camera is Mehmet's windshield placement.
+
+The integrated Gazebo scenario has executed following, overtaking, cone
+avoidance, return to the original lane, and the final crosswalk stop. The
+run exports frame CSV and summary JSON. Current setup, reproducible commands,
+recordings and measured acceptance results are in [README.md](README.md) and
+[reports/INTEGRATION_VERIFICATION.md](reports/INTEGRATION_VERIFICATION.md).
+The forward-camera clearance check assumes the supplied one-vehicle scene
+without rear traffic; broader traffic and camera configurations need their
+own validation.

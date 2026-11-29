@@ -1,166 +1,173 @@
 # Autonomous Dash Tracker
 
-Autonomous Dash Tracker uses a Gazebo vehicle camera to follow road lanes. The
-simulator provides a straight road with solid edges and dashed boundaries; ROS
-2 transports images and vehicle commands; OpenCV enhances the image and turns
-lane measurements into steering and velocity commands.
+A ROS 2 / Gazebo vehicle follows a two-lane oval using classical OpenCV image
+processing. The integrated scenario launches over a zebra crossing, follows a
+slow vehicle behind a solid divider, overtakes in a dashed section, avoids an
+orange cone, returns to the original lane, and stops before the finish crossing.
+It exports frame metrics and shuts down the launch after the final stop.
 
-## Outcome
+The controller uses camera-derived lane geometry and detections. No neural
+networks, YOLO, MATLAB, or MATLAB Engine are used. The closed-course lane-change
+mode assumes the supplied isolated scene, with one slow vehicle and no rear
+traffic. Its forward-camera corridor check is not a general traffic clearance
+system.
 
-- Gazebo road and a four-wheel Ackermann-steered car.
-- ROS 2 camera, odometry, and `/cmd_vel` interfaces.
-- Day/night/fog image enhancement, polynomial lane fitting, PID steering, and
-  a fail-stop when lane-marking evidence is absent.
-- A foundation for future marking semantics: solid lines prohibit overtaking;
-  dashed lines may permit it after a separate safety check.
+## Components
 
-The project does not perform overtaking yet. That requires Mehmet's marking
-segmentation and a later traffic-safety policy.
-
-## Architecture
+| Owner | Component | Source |
+| --- | --- | --- |
+| Yakup | BEV warp, LAB-CLAHE, distance-weighted sharpening | `image_processing/python_bridge/preprocessing.py` |
+| Mehmet | Segmentation, curved tracking, divider classification | `image_processing/python_bridge/lane_perception.py` |
+| Mehmet | Vehicle, cone, crosswalk detection | `image_processing/python_bridge/obstacle_perception.py` |
+| Mehmet | Perception orchestrator | `image_processing/python_bridge/perception_pipeline.py` |
+| Yakup | Nine-state FSM, following, lane-change control, braking | `image_processing/python_bridge/fsm_controller.py` |
+| Yakup | Visible destination-lane checks and coordinate transfer | `image_processing/python_bridge/lane_change_support.py` |
+| Yakup | Inverse-BEV HUD and metrics | `image_processing/python_bridge/hud_logger.py` |
+| Yakup | ROS wiring, world, slow vehicle | `image_processing/gazebo_ws/src/dash_lane_tracker/` |
 
 ```text
-Gazebo camera -> /camera/image (Gazebo Transport)
-  -> ros_gz_image -> /camera/image (ROS Image)
-  -> OpenCV pipeline -> /cmd_vel (ROS Twist)
-  -> ros_gz_bridge -> Gazebo Ackermann vehicle
+Gazebo camera -> ros_gz_image -> BGR camera frame
+  -> calibrated cubic BEV warp -> LAB enhancement + far-field sharpening
+  -> lane and hazard perception -> nine-state controller -> /cmd_vel
+  -> ros_gz_bridge -> Gazebo Ackermann car
 ```
 
-## Technology
+The oval has a seamless collision foundation, continuous outside borders, a
+solid divider from course distance 20 to 90 m and dashes elsewhere. The slow
+vehicle starts at course distance 30 m; the cone is in the inner lane at 170 m.
+`generate_oval.py` creates the oval using the existing car/camera in
+`worlds/dashed_lane_world.sdf`. Regenerate it after changing that source model.
 
-| Area | Technology |
-| --- | --- |
-| Middleware | ROS 2 Jazzy |
-| Simulator | Gazebo Harmonic |
-| Integration | `ros_gz_sim`, `ros_gz_bridge`, `ros_gz_image` |
-| Vision | Python, OpenCV, NumPy, `cv_bridge` |
-| Build | colcon |
-| Host setup | Docker / Ubuntu 24.04 ROS image |
+## Tested environment
 
-## Setup on CachyOS / Arch
+ROS 2 Jazzy, Gazebo Harmonic, colcon, Python, OpenCV and NumPy run inside the
+supplied Ubuntu ROS Docker image. `cv_bridge`, `ros_gz_image`, `ros_gz_bridge`,
+and `ros_gz_interfaces` connect vision, commands and simulation services. The
+host desktop in this project uses Linux / Xwayland.
 
-Build the supplied ROS/Gazebo environment once from the repository root:
+Run all simulator and ROS processes in the same container. Use Docker's normal
+bridge network; do not add `--net=host`. All processes must share the configured
+Gazebo Transport partition. A desktop-only viewer may share the server
+container's network namespace; it must not start another server/controller.
+
+## Build
+
+From the repository root:
 
 ```bash
 docker build -t autonomous-dash-sim image_processing/gazebo_ws
-docker run --rm -it -v "$PWD:/workspace" autonomous-dash-sim bash
+docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
+  'source /opt/ros/jazzy/setup.bash && cd /workspace/image_processing/gazebo_ws && colcon build --symlink-install'
 ```
 
-Inside the container:
+The workspace mount is required: ROS nodes locate the shared Python image
+processing modules in this tree. Rebuild after adding executables, launch files,
+worlds or configuration files. Existing symlinked Python sources update directly.
+
+## Start the complete oval on the desktop
+
+After building, run as your desktop user so Xwayland accepts the connection:
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-cd /workspace/image_processing/gazebo_ws
-colcon build --symlink-install
-source install/setup.bash
-ros2 launch dash_lane_tracker dashed_lane.launch.py
+docker run --rm -it --name dash-oval-gui \
+  --user "$(id -u):$(id -g)" \
+  -v "$PWD:/workspace" -v /tmp/.X11-unix:/tmp/.X11-unix \
+  -e DISPLAY="$DISPLAY" -e QT_QPA_PLATFORM=xcb \
+  -e LIBGL_ALWAYS_SOFTWARE=1 -e HOME=/tmp \
+  autonomous-dash-sim bash -lc \
+  'source /opt/ros/jazzy/setup.bash && source /workspace/image_processing/gazebo_ws/install/setup.bash && ros2 launch dash_lane_tracker oval.launch.py show_debug:=true'
 ```
 
-Use `headless:=true` after the launch command for a server-only run. Keep all
-Gazebo and ROS processes in the same Docker container and do not use
-`--net=host`: Gazebo Transport advertises the container address to its bridges.
-The Docker
-image provides ROS 2, Gazebo, colcon, OpenCV, `cv_bridge`, and `ros_gz`.
+This opens Gazebo and the raw-camera / BEV enhancement HUD. The bridge and
+controller start after a 12-second renderer-discovery delay. The nominal
+calibration is installed with the package; `calibration_file:=/absolute/path.json`
+overrides it. Default speed is 0.5 m/s with a 0.225 m/s slow vehicle. The first
+full-scenario validation used `cruise_speed_mps:=1.5 slow_speed_mps:=.675`.
 
-## Verification and observability
+To stop a run, press Ctrl+C or use `docker stop dash-oval-gui`. Do not run the
+legacy controller alongside the oval controller: there must be one `/cmd_vel`
+publisher.
+
+## Run without desktop windows
 
 ```bash
-ros2 topic list
+docker run --rm -it --name dash-oval-test -v "$PWD:/workspace" \
+  autonomous-dash-sim bash -lc \
+  'source /opt/ros/jazzy/setup.bash && source /workspace/image_processing/gazebo_ws/install/setup.bash && ros2 launch dash_lane_tracker oval.launch.py headless:=true show_debug:=false cruise_speed_mps:=1.5 slow_speed_mps:=.675 metrics_directory:=/workspace/reports/latest_run'
+```
+
+The completed run writes `summary.json` and `frames.csv`. Summary CTE is the
+perception lane-center offset, not a ground-truth vehicle position error; it
+includes deliberate lane changes and can be distorted by crosswalk markings.
+The final braking controller retains the preceding road curvature to avoid
+steering toward zebra stripes. Latency measures preprocessing, perception and
+control inside the callback, excluding HUD rendering and camera transport.
+FPS in the export counts frames with valid lane geometry over elapsed wall time.
+
+## Interfaces and calibration
+
+- `/camera/image`: RGB Gazebo images bridged as ROS `sensor_msgs/Image`.
+- `/vehicle/odometry`: Ackermann wheel-derived ROS odometry. Use Gazebo world
+  pose as a separate check for actual chassis motion.
+- `/cmd_vel`: linear speed in m/s and yaw rate in rad/s; positive yaw turns left.
+- `/scenario/status`: JSON state, detection type, offset, polynomials and reason.
+- `/safety/clearance_ok`: external Bool clearance when `closed_course:=false`.
+- `/scenario/current_lane`: external LEFT/RIGHT identity in external integration.
+
+`closed_course:=true` enables automatic lane identity transfer and visible
+adjacent-corridor checks for the supplied isolated scene. The check rejects
+missing valid-image coverage within its visible ROI; it does not establish
+clearance outside the camera view. In external mode those inputs must be supplied
+by a suitable clearance/lane-identity system.
+
+The packaged calibration projects a nominal planar road using the current
+320x180 windshield camera, HFOV 1.5 rad, and the supplied mounting geometry.
+It spans 16 m laterally and camera-forward distances 5..25 m. Changing camera
+pose, resolution or lens requires a matching calibration and metric scale check.
+Pixels are BGR in the new pipeline, x right / y down; polynomial coefficients
+fit `x = a*y*y + b*y + c`. Positive lane-center offset means the lane center is
+to the camera's right. Configuration fields match `BevCalibration`.
+
+## Tests and diagnostics
+
+```bash
+docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
+  'source /opt/ros/jazzy/setup.bash && cd /workspace/image_processing/python_bridge && python3 -m unittest discover -s tests -v && cd ../gazebo_ws && python3 tools/test_oval_motion.py && gz sdf -k src/dash_lane_tracker/worlds/oval_world.sdf'
+```
+
+Inside a running simulator container, source `/opt/ros/jazzy/setup.bash` and
+`image_processing/gazebo_ws/install/setup.bash`, then use:
+
+```bash
+ros2 topic echo /scenario/status
 ros2 topic hz /camera/image
-ros2 topic echo /cmd_vel
-ros2 topic echo /vehicle/odometry
+python3 /workspace/image_processing/gazebo_ws/tools/system_probe.py 8
 ```
 
-For offline Python verification:
+The recorded empty-curve fixture tests the false-vehicle stop that previously
+blocked the lap. Tests also cover solid/dashed boundaries, tracking fallback,
+vehicle/cone/crosswalk detection, all nine FSM states, clearance gating, stale
+inputs, final-stop latching, HUD projection and CSV/JSON export.
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r image_processing/python_bridge/requirements.txt
-.venv/bin/python -m unittest discover -s image_processing/python_bridge/tests -v
-.venv/bin/python image_processing/python_bridge/bench_pipeline.py --n 200
-```
+## Results and project records
 
-Further simulator details are in [image_processing/gazebo_ws](image_processing/gazebo_ws/README.md).
-Vehicle wheel-axis correction, Ackermann steering, tire-friction model limits,
-and ROS 2 alternatives are documented in
+The first complete nine-state Gazebo scenario processed 7,423 frames over
+324.23 s, averaging 22.89 valid-frame FPS and 42.72 ms callback latency. It
+followed, overtook, avoided the cone and stopped at the crosswalk; exported
+results are in `reports/full_lap/`. That run exposed a shutdown cleanup error
+and crosswalk-induced steering noise, which were fixed before a repeat test.
+The repeat also completed all nine states: 6,783 frames over 352.54 s,
+averaging 19.24 valid-frame FPS and 50.92 ms callback latency under GUI/video
+recording load. The final pending-service shutdown fix passed three targeted
+checks. Watch the [40-second processing recording](reports/processing_demo.mp4).
+See [integration verification](reports/INTEGRATION_VERIFICATION.md) for the
+latest measured results and their limits. One completed run is not evidence
+of long-duration reliability or general-road safety.
+
+Responsibility and project history:
+[Task_Handover.md](Task_Handover.md), [Mehmet_Handover.md](Mehmet_Handover.md),
+[Yakup_Handover.md](Yakup_Handover.md), [session.md](session.md).
+Vehicle geometry and friction limitations are described in
 [VEHICLE_PHYSICS.md](image_processing/gazebo_ws/VEHICLE_PHYSICS.md).
-Yakup/Mehmet responsibilities are in [Mehmet handover](Mehmet_Handover.md).
-
-## Latest measured system validation
-
-The headless full-system probe ran for 8.025 seconds on 28 October 2026. It
-received 236 RGB frames at **29.41 FPS** (640 px wide), 238 controller commands
-at **29.66 Hz**, and 233 odometry updates at **29.04 Hz**. All required streams
-were present, so the probe passed. The camera is configured at 30 Hz; the small
-difference is normal scheduling overhead in a Dockerised simulation.
-
-### Current desktop run (1 November 2026)
-
-After the four-wheel vehicle, raised camera, and straight test mode updates,
-Gazebo was opened on the desktop using software rendering at 320x180. Over a
-30.088-second ROS probe, the camera delivered 770 frames (**25.59 FPS**),
-`/cmd_vel` delivered 590 messages (**19.61 Hz**), and odometry delivered 748
-messages (**24.86 Hz**). All three streams passed. A separate 20-second motion
-check measured the configured 0.6 m/s speed, zero commanded steering, and
-maximum odometry yaw rate of 3.21e-7 rad/s while the vehicle travelled about
-10.63 m forward. All 4 Yakup regression tests passed.
-
-These are measurements from this GUI/software-rendered run, not a long-duration
-durability or road-safety claim. Yakup made a preliminary IPM crop adjustment
-for the current Gazebo scene. Mehmet still owns final IPM calibration and
-validation, lane segmentation, and stable solid/dashed classification. Do not
-assume the preliminary warp is verified for changed camera poses or
-resolutions. See [Mehmet handover](Mehmet_Handover.md) for the work plan.
-
-The current desktop scenario uses three equal 8 m road sections, two dashed
-divider paths, two continuous outer borders, and a 100 m asphalt road. The
-controller uses the dashed pair for lane centering, scales yaw rate with
-forward speed, and stops after 0.45 s without supported paint evidence in the
-camera or a plausible BEV lane pair. It resumes after three consecutive frames
-detect markings again. Launch with `show_debug:=true` to open the camera,
-bird's-eye, enhanced-image, and final-mask view.
-
-### Lane-departure and road-end check (1 November 2026)
-
-With the vehicle started 1 m off center, the revised steering moved it back to
-within about 0.11 m of the lane center over a 30-second run. It then held within
-about 0.02 m for the next 12 seconds. Peak yaw command was 0.03 rad/s. On a
-separate near-end run at 0.5 m/s, the vehicle stopped at approximately x=43.27
-m when its camera no longer had supported marking evidence; it remained at
-zero speed for a further 8 seconds. Camera throughput during the approach was
-25.8 FPS. A blank-background run beyond the road also produced zero-speed
-commands. The 12 Python regression tests and SDF validation passed.
-
-The end-stop coordinate depends on what the camera can see, so the car can
-stop before the asphalt's geometric edge. The test measured that behavior for
-the current camera pose and road. It does not establish long-run durability or
-real-vehicle safety.
-
-Yakup's chronological project log and current handoff point are in
-[session.md](session.md).
-
-## Oval scenario integration in progress
-
-The `scenario_node` executable connects `BevPreprocessor`, Mehmet's
-`PerceptionPipeline`, the nine-state `ScenarioController`, and the inverse-BEV
-HUD. It is separate from the existing `gazebo_lane_node`; run only one command
-publisher at a time. Start it with a measured calibration JSON:
-
-```bash
-ros2 run dash_lane_tracker scenario_node --ros-args \
-  -p calibration_file:=/absolute/path/to/calibration.json \
-  -p show_debug:=true -p metrics_directory:=/tmp/dash_metrics
-```
-
-The JSON fields match `BevCalibration` in `preprocessing.py`: image/BEV sizes
-are `[width,height]`, camera/BEV points are four corresponding pixel pairs,
-and metric scales are positive meters per pixel. Calibration must match the
-camera pose and road plane. A valid synthetic calibration only tests the
-interface; it is not a real camera calibration.
-
-`/safety/clearance_ok` must provide fresh Bool permission before lane changes.
-`/scenario/current_lane` supplies confirmed LEFT/RIGHT identity; it must not be
-set to a desired lane before a maneuver actually completes. Automatic lane
-identity coordination, measured new-camera calibration, and full closed-loop
-oval verification are still pending. Metrics export creates `frames.csv` and
-`summary.json` when the final stop completes. No full-lap success is claimed.
+The earlier straight-road demo remains available through
+`dashed_lane.launch.py`; use `oval.launch.py` for the integrated scenario.

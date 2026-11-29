@@ -1,5 +1,27 @@
 # Mehmet Handover
 
+## Current integration status — 29 November 2026
+
+Mehmet's Track B work and windshield-camera placement have been merged into
+`yakup`. The new `PerceptionPipeline` is connected to Yakup's preprocessing,
+nine-state controller, closed-course lane-change support, inverse-BEV HUD and
+metrics exporter through `scenario_node`. A complete Gazebo scenario reached
+the final crosswalk stop and exported its results. See
+[the verification report](reports/INTEGRATION_VERIFICATION.md) and
+[README](README.md) for the current commands and test scope.
+
+Yakup added an actual empty-curve regression, fixed false vehicle contours,
+and integrated visible destination-corridor checks and lane-reference transfer.
+The packaged wide calibration is tied to the current scene and camera. Further
+camera-pose/lighting/traffic generalization is a joint refinement, not a claim
+that the older straight-road settings apply to other cameras.
+
+The original handover below is retained as historical context; its remaining
+work list predates the merged Track B and oval integration. The current agreed
+task distribution is [Task_Handover.md](Task_Handover.md).
+
+## Historical straight-road handover
+
 ## Goal
 
 The vehicle must understand road markings from its Gazebo camera: solid lines

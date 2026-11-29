@@ -1,0 +1,41 @@
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-29-10-23-01-030960-d0849fbb3dc0-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz-1]: process started with pid [35]
+[INFO] [parameter_bridge-2]: process started with pid [109]
+[INFO] [image_bridge-3]: process started with pid [110]
+[INFO] [slow_vehicle_controller-4]: process started with pid [111]
+[INFO] [scenario_node-5]: process started with pid [112]
+[parameter_bridge-2] [INFO] [1795947793.144510304] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/cmd_vel (geometry_msgs/msg/Twist) -> /cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947793.146166785] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/vehicle/odometry (gz.msgs.Odometry) -> /vehicle/odometry (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947793.147458905] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947793.148300373] [ros_gz_bridge]: Creating ROS->GZ service bridge [/world/oval_course/set_pose (ros_gz_interfaces/srv/SetEntityPose -> /)]
+[parameter_bridge-2] [INFO] [1795947793.910691346] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-11-29-10-24-00-849367-d0849fbb3dc0-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz-1]: process started with pid [35]
+[INFO] [parameter_bridge-2]: process started with pid [109]
+[INFO] [image_bridge-3]: process started with pid [110]
+[INFO] [slow_vehicle_controller-4]: process started with pid [111]
+[INFO] [scenario_node-5]: process started with pid [112]
+[parameter_bridge-2] [INFO] [1795947852.932932702] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/cmd_vel (geometry_msgs/msg/Twist) -> /cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947852.934612818] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/vehicle/odometry (gz.msgs.Odometry) -> /vehicle/odometry (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947852.935941938] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1795947852.936746407] [ros_gz_bridge]: Creating ROS->GZ service bridge [/world/oval_course/set_pose (ros_gz_interfaces/srv/SetEntityPose -> /)]
+[parameter_bridge-2] [INFO] [1795947853.616676062] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[INFO] [scenario_node-5]: process has finished cleanly [pid 112]
+[INFO] [slow_vehicle_controller-4]: sending signal 'SIGINT' to process[slow_vehicle_controller-4]
+[INFO] [image_bridge-3]: sending signal 'SIGINT' to process[image_bridge-3]
+[INFO] [parameter_bridge-2]: sending signal 'SIGINT' to process[parameter_bridge-2]
+[INFO] [gz-1]: sending signal 'SIGINT' to process[gz-1]
+[slow_vehicle_controller-4] Exception ignored in: <function Future.__del__ at 0x7f178869a5c0>
+[slow_vehicle_controller-4] Traceback (most recent call last):
+[slow_vehicle_controller-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/task.py", line 56, in __del__
+[slow_vehicle_controller-4]     if self._exception is not None and not self._exception_fetched:
+[slow_vehicle_controller-4]        ^^^^^^^^^^^^^^^
+[slow_vehicle_controller-4] AttributeError: 'Task' object has no attribute '_exception'
+[image_bridge-3] [INFO] [1795948206.572519225] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] [INFO] [1795948206.573112749] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 109]
+[INFO] [image_bridge-3]: process has finished cleanly [pid 110]
+[INFO] [slow_vehicle_controller-4]: process has finished cleanly [pid 111]
+[INFO] [gz-1]: process has finished cleanly [pid 35]

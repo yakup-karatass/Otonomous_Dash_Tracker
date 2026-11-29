@@ -2,7 +2,7 @@
 
 **Owner:** Yakup  
 **Branch:** `yakup`  
-**Last updated:** 1 November 2026
+**Last updated:** 29 November 2026
 
 This log records the work Yakup completed on the Autonomous Dash Tracker and
 what remains for Mehmet. It is a running project history, not a safety or
@@ -121,3 +121,27 @@ remained within the lane but were about 0.36–0.45m inside its center. Added HU
 hazard projection, packaged nominal calibration, and adjusted traffic placement.
 These results do not establish a completed autonomous scenario; automatic lane
 identity and clearance integration remain unfinished.
+
+### Yakup — 29 November 2026: complete integrated scenario
+
+Fixed the real empty-curve false-vehicle stop using a recorded Gazebo regression,
+added saturation-edge and contour checks, and fixed recovery after false lead
+detections disappear. Integrated visible destination-lane assessment and lane
+identity transfer for the supplied isolated course. Widened the nominal BEV
+calibration without moving Mehmet's camera.
+
+Two complete camera-driven Gazebo runs traversed all nine FSM states, followed
+the actual moving car, overtook, avoided the cone, returned to the original lane,
+stopped at the crosswalk, exported CSV/JSON metrics and ended the launch. No
+scripted state stepping or teleportation was used during these complete runs.
+First run: 7,423 frames, 324.23s, 22.89 valid-frame FPS, 42.72ms mean callback
+latency. Repeat with recording/viewer load: 6,783 frames, 352.54s, 19.24 FPS,
+50.92ms. These are two scenario completions, not a durability claim.
+
+Fixed braking steering against zebra-stripe distortion and ROS shutdown cleanup.
+The final pending-service cleanup change passed three targeted ROS shutdown
+checks; the complete runs preceded that cleanup-only fix. Recorded and inspected
+a 40-second processing HUD video, exported M/M_inv and calibration scales, and
+updated README, handover and verification evidence. The final suite has 50
+Python tests plus two trajectory tests. Evidence and scope are recorded in
+`reports/INTEGRATION_VERIFICATION.md`.

@@ -1,62 +1,107 @@
-# Integration verification — 29 November 2026
+# Integrated Gazebo scenario verification — 29 November 2026
 
-Status: **incomplete; autonomous oval scenario acceptance failed**.
+**The supplied isolated-course scenario completed twice.** Both runs traversed
+all nine states in order, stopped at the finish crossing, exported metrics,
+and automatically ended the simulator launch. The first run exposed cleanup
+errors; the repeat confirmed process exits, but exposed a pending-task warning.
+The final cooperative-shutdown fix passed three targeted in-flight ROS service
+shutdown tests without that warning. A third complete lap was not run after
+this cleanup-only change.
 
-The merged code passes 45 offline tests, including a mocked path through all
-nine FSM states. The ROS package builds. `oval.launch.py` starts the new
-scenario adapter with exactly one command publisher and shuts the launch down
-when that adapter exits. Final-stop export schedules adapter exit; successful
-full-scenario shutdown has not been observed in Gazebo.
+## Measured runs
 
-A provisional planar calibration was derived from nominal camera dimensions
-(320x180, HFOV 1.5, ground-relative height 1.72m). It is diagnostic, not a
-validated calibration artifact. Two real Gazebo runs reached LANE_KEEP_DASHED.
-The first 8.021s probe measured 27.43 camera FPS, 27.68 command Hz, and 26.81
-odometry Hz. Vehicle odometry showed 1.38m lateral displacement after roughly
-16m forward travel. An experimental heading-feedback change did not remove
-drift and was reverted. The second probe measured 27.69 FPS, 27.94 command Hz,
-and 27.06 odometry Hz. Neither run completed a lap.
+| Measurement | First completed scenario | Repeat, including video recording |
+| --- | ---: | ---: |
+| Processed valid-lane frames | 7,423 | 6,783 |
+| Wall duration | 324.23 s | 352.54 s |
+| Valid-frame throughput | 22.89 FPS | 19.24 FPS |
+| Mean callback processing latency | 42.72 ms | 50.92 ms |
+| Mean absolute perception lane offset | 36.45 cm | 34.78 cm |
+| Maximum absolute perception lane offset | 371.82 cm | 262.59 cm |
+| FSM transitions completed | 8 of 8 | 8 of 8 |
+| Final stop / export | Completed | Completed |
 
-Remaining acceptance work:
+CTE here is the fitted lane-center offset in the current perception reference.
+It includes intentional lane changes and crosswalk-induced fit distortion; it
+is **not** a ground-truth chassis tracking error. It must not be used to claim
+that the vehicle physically deviated 3.7 m. During braking, the final controller
+holds the preceding road curvature instead of following zebra-induced fits.
 
-- Validate homography and metric scales from actual settled camera poses and
-  visible ground-plane reference points; verify tracking through oval curves.
-- Resolve lane tracking/control drift before enabling autonomous lane changes.
-- Produce fresh adjacent-lane clearance and confirm lane identity automatically;
-  no such publishers currently exist in the integrated launch. Setting those
-  inputs manually is not an autonomous scenario test.
-- Correct scenario timing: with the slow car starting far ahead on the upper
-  straight, the ego car may not catch it during the intended solid segment.
-- Verify inverse-projected hazard markers (the current new HUD draws lane
-  geometry and telemetry, but does not yet project obstacle overlays).
-- Measure following distance, overtaking/cone margins, final braking location,
-  metrics export and complete launch shutdown in an actual full Gazebo run.
-- Record the calibration package and full-lap raw/enhanced recording for handoff.
+Observed scenario completion is 2/2 for these two integrated runs. That is not
+a statistical reliability or durability estimate. The repeat had additional
+video and GUI rendering load. FPS counts valid geometry frames over wall time;
+callback latency excludes the HUD and transport. No end-to-end camera latency,
+continuous ground-truth maximum error, minimum traffic clearance, or endurance
+measurement is claimed.
 
-Passing stream probes and mocked FSM transitions are not evidence of scenario
-success or durability. No full-system success ratio is available yet.
+## Verified sequence
 
-## Follow-up: actual chassis-motion diagnosis
+`START_LAUNCH` → `LANE_KEEP_DASHED` → `LANE_KEEP_SOLID` →
+`FOLLOW_SLOW_VEHICLE` → `OVERTAKE_LANE_CHANGE` → `CRUISE_ADJACENT_LANE` →
+`AVOID_CONE_LANE_CHANGE` → `FINAL_APPROACH` → `STOP_AT_CROSSWALK`.
 
-Desktop Gazebo testing exposed a difference between wheel-derived odometry and
-actual model motion. The oval collision tiles were replaced with a seamless
-foundation, a green surrounding surface was added for border contrast, and
-camera-polynomial lookahead steering replaced offset-only steering (06dcbf0).
+The car spawned at the start crossing, followed the actual moving slow vehicle
+on the solid section, moved to the inner lane, detected and avoided the orange
+cone, returned to the outer lane, negotiated the final curve and stopped before
+the crossing. All decisions used the integrated camera/perception/controller;
+no scripted state stepping or pose teleportation was used in either full run.
+Earlier targeted curve diagnostics did use repositioning and are separate from
+these full-run results.
 
-After these changes a world-pose sample at simulator time 37.238s reported
-x=-24.8359m, y=-26.0140m versus spawn x=-38m, y=-26m: approximately 13.16m
-forward displacement with 1.4cm lateral displacement. This is a sampled
-straight-run result, not a maximum error over the entire run.
+## Problems found and fixed
 
-For a targeted curve check, the vehicle was repositioned to x=38m, y=-26m,
-heading +X. Later samples were (45.2817,-25.0866) and
-(47.9193,-24.2965). Relative to the outer-lane circle centered at (40,0)
-with radius 26m, these are approximately 0.36m and 0.45m inside the lane
-center, respectively. The vehicle remained inside the lane in these samples.
-The complete curve and full scenario still require acceptance testing.
+- Overlapping road collision tiles obstructed chassis motion while wheel
+  odometry appeared to advance. A seamless foundation restored actual motion.
+- Bright surroundings obscured border contrast. Green ground and continuous
+  border segments improved the camera image.
+- Offset-only control was replaced with camera-polynomial lookahead steering.
+- Grass and sloping road-edge contours produced false lead vehicles. A recorded
+  Gazebo fixture now guards grass rejection, contour fill and bumper-edge checks.
+- Same-brightness red vehicles required saturation edges as well as luminance
+  edges. Destination-lane obstacle fixtures cover this case.
+- Following mode could stay stopped after a false detection disappeared. It now
+  returns to lane keeping after consecutive clear observations.
+- The lane-change inputs were not wired. The isolated-course mode now assesses
+  the visible destination corridor and transfers lane references as the divider
+  crosses the camera center, then confirms settling before advancing the FSM.
+- Crosswalk stripes distorted lane steering during braking. Last-road-curvature
+  braking is now tested and exercised by the repeat run.
+- Duplicate ROS shutdown and interrupted pending tasks caused cleanup errors.
+  Cooperative signal handling cancels pending service work before context teardown.
 
-The repository now packages the nominal diagnostic calibration, and the HUD
-projects hazard boxes. The solid section and slow-car spawn were moved earlier
-(s=20..90m and s=30m), with the cone at s=170m. These layout changes pass SDF
-validation and trajectory checks; actual traffic encounter timing remains to
-be verified. The updated suite passes 46 Python tests plus two trajectory tests.
+## Physical checks and scope
+
+World-pose diagnostics after the contact/steering fixes sampled approximately
+13.16 m actual straight travel with 1.4 cm lateral displacement. Separate
+initial-curve samples were about 0.36–0.45 m inside the outer lane center. During
+the full run, sampled chassis positions confirmed travel in the adjacent lane
+and return to the original lane beyond the cone. These are samples, not a
+continuous clearance survey. `/vehicle/odometry` alone was insufficient for the
+original contact diagnosis.
+
+Tests use ROS 2 Jazzy, Gazebo Harmonic, Python 3.12.3, OpenCV 4.6.0 and NumPy
+1.26.4 in `autonomous-dash-sim`. Ego cruise was 1.5 m/s and slow-vehicle speed
+0.675 m/s. The supplied 320x180 windshield-camera pose was preserved. The
+nominal wide planar calibration is packaged and exported; other camera poses,
+lighting, traffic and resolutions require separate validation. Closed-course
+clearance assumes no rear traffic; it is not a general-road safety system.
+
+## Evidence and reproduction
+
+- [First metrics](full_lap/summary.json), [first frames](full_lap/frames.csv),
+  [first launch log](full_lap_launch.log).
+- [Repeat metrics](repeat_lap/summary.json), [repeat frames](repeat_lap/frames.csv),
+  [repeat launch log](repeat_lap_launch.log).
+- [Acceptance summary](scenario_acceptance.json), [first state trace](lap_status.jsonl).
+- [40-second camera / BEV processing video](processing_demo.mp4). This records
+  the processing HUD; it is not a synchronized third-person portfolio film.
+- [Exported M, M_inv and metric scales](calibration_export.json).
+
+Build and launch commands are in [README](../README.md). The final code passes
+50 Python tests and two oval-trajectory tests. `tools/check_pending_shutdown.py`
+performs the three actual pending-service shutdown checks. Both simulator
+containers finished; attached viewer containers were stopped after the runs.
+
+Further work is validation beyond the supplied scenario, stronger ground-truth
+metrics, and the joint third-person portfolio recording, rather than a missing
+part of the demonstrated nine-state loop.

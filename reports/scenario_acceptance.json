@@ -1,0 +1,24 @@
+{
+  "completed_runs": 2,
+  "attempts": 2,
+  "scope": "Supplied isolated oval, 1.5m/s ego and 0.675m/s slow vehicle; not a durability estimate",
+  "runs": [
+    {
+      "run": "full_lap",
+      "scenario_completed": true,
+      "frames": 7423,
+      "duration_s": 324.2259737960012,
+      "average_fps": 22.89452604025628,
+      "mean_frame_latency_ms": 42.72073950559479
+    },
+    {
+      "run": "repeat_lap",
+      "scenario_completed": true,
+      "frames": 6783,
+      "duration_s": 352.54149040800075,
+      "average_fps": 19.240288546321025,
+      "mean_frame_latency_ms": 50.91876869908521
+    }
+  ],
+  "pending_service_cleanup_check": "3/3 passed after cooperative signal-handling fix"
+}
