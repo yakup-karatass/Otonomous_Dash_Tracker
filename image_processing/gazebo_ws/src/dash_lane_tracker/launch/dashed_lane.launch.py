@@ -9,7 +9,7 @@ from pathlib import Path
 
 def generate_launch_description():
     share = Path(get_package_share_directory("dash_lane_tracker"))
-    world = share / "worlds" / "dashed_lane_world.sdf"
+    world = LaunchConfiguration("world")
     headless = LaunchConfiguration("headless")
     straight_test_mode = LaunchConfiguration("straight_test_mode")
     straight_speed_mps = LaunchConfiguration("straight_speed_mps")
@@ -22,6 +22,9 @@ def generate_launch_description():
         # it explicitly so the simulator and bridge processes always discover
         # the same camera and command topics (including inside Docker).
         SetEnvironmentVariable("GZ_PARTITION", "autonomous_dash_tracker"),
+        DeclareLaunchArgument(
+            "world", default_value=str(share / "worlds" / "dashed_lane_world.sdf"),
+            description="Absolute path to the Gazebo world SDF."),
         DeclareLaunchArgument(
             "headless", default_value="false",
             description="Run only the Gazebo server; useful for automated checks."),
@@ -43,10 +46,10 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "show_debug", default_value="true",
             description="Open OpenCV debug windows; requires an accessible desktop."),
-        ExecuteProcess(cmd=["gz", "sim", "-r", str(world)], output="screen",
+        ExecuteProcess(cmd=["gz", "sim", "-r", world], output="screen",
                        additional_env={"GZ_PARTITION": "autonomous_dash_tracker"},
                        condition=UnlessCondition(headless)),
-        ExecuteProcess(cmd=["gz", "sim", "-r", "-s", "--headless-rendering", str(world)],
+        ExecuteProcess(cmd=["gz", "sim", "-r", "-s", "--headless-rendering", world],
                        output="screen", additional_env={"GZ_PARTITION": "autonomous_dash_tracker"},
                        condition=IfCondition(headless)),
         # The image bridge must start after the Gazebo renderer has advertised

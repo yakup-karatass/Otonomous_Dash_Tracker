@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Generate the oval scenario from the existing vehicle model.
+
+Run from the repository root after changing track dimensions or the base car.
+"""
+import math
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1] / 'src/dash_lane_tracker/worlds'
+HALF_STRAIGHT, RADIUS, WIDTH = 40.0, 24.0, 8.0
+STRAIGHT = 2 * HALF_STRAIGHT
+LENGTH = 2 * STRAIGHT + 2 * math.pi * RADIUS
+
+
+def point(s, radius=RADIUS):
+    s %= LENGTH
+    if s < STRAIGHT:
+        return -HALF_STRAIGHT + s, -radius, 0.0
+    s -= STRAIGHT
+    if s < math.pi * RADIUS:
+        a = -math.pi / 2 + s / RADIUS
+        return HALF_STRAIGHT + radius * math.cos(a), radius * math.sin(a), a + math.pi / 2
+    s -= math.pi * RADIUS
+    if s < STRAIGHT:
+        return HALF_STRAIGHT - s, radius, math.pi
+    s -= STRAIGHT
+    a = math.pi / 2 + s / RADIUS
+    return -HALF_STRAIGHT + radius * math.cos(a), radius * math.sin(a), a + math.pi / 2
+
+
+def box(link, kind, name, x, y, z, yaw, length, width, height, color=None):
+    obj = ET.SubElement(link, kind, name=name)
+    ET.SubElement(obj, 'pose').text = f'{x:.6f} {y:.6f} {z:.4f} 0 0 {yaw:.8f}'
+    geometry = ET.SubElement(obj, 'geometry')
+    ET.SubElement(ET.SubElement(geometry, 'box'), 'size').text = f'{length:.5f} {width} {height}'
+    if color:
+        ET.SubElement(ET.SubElement(obj, 'material'), 'diffuse').text = color
+
+
+def make():
+    tree = ET.parse(ROOT / 'dashed_lane_world.sdf')
+    world = tree.getroot().find('world')
+    world.set('name', 'oval_course')
+    for name in ('road', 'markings'):
+        world.remove(world.find(f"model[@name='{name}']"))
+    car = world.find("model[@name='dashbot']")
+    car.find('pose').text = '-38 -26 0 0 0 0'
+    road = ET.SubElement(world, 'model', name='oval_road')
+    ET.SubElement(road, 'static').text = 'true'
+    link = ET.SubElement(road, 'link', name='surface')
+    n = math.ceil(LENGTH / 1.0)
+    step = LENGTH / n
+    for i in range(n):
+        x, y, yaw = point((i + .5) * step)
+        for kind in ('visual', 'collision'):
+            box(link, kind, f'road_{kind}_{i}', x, y, 0, yaw, step + .12, WIDTH, .08,
+                '0.12 0.12 0.12 1' if kind == 'visual' else None)
+        for label, radius in (('inner', 20.1), ('outer', 27.9)):
+            x, y, yaw = point((i + .5) * step, radius)
+            box(link, 'visual', f'{label}_{i}', x, y, .047, yaw, step + .12, .14, .012, '1 1 1 1')
+        # Solid divider on the upper straight; dashed elsewhere.
+        s = (i + .5) * step
+        solid = STRAIGHT + math.pi * RADIUS < s < 2 * STRAIGHT + math.pi * RADIUS
+        if solid or (s % 8 < 4):
+            x, y, yaw = point(s)
+            box(link, 'visual', f'divider_{i}', x, y, .048, yaw, step + .02, .15, .012, '1 1 1 1')
+    # Stripes lie along travel direction and span both lanes as a group.
+    for i in range(8):
+        box(link, 'visual', f'crosswalk_{i}', -37, -27.5 + i, .052, 0, 3, .55, .014, '1 1 1 1')
+    cone = ET.SubElement(world, 'model', name='construction_cone')
+    ET.SubElement(cone, 'static').text = 'true'
+    x, y, yaw = point(LENGTH - 55, 22)
+    ET.SubElement(cone, 'pose').text = f'{x} {y} 0 0 0 {yaw}'
+    clink = ET.SubElement(cone, 'link', name='link')
+    for kind in ('visual', 'collision'):
+        element = ET.SubElement(clink, kind, name=kind)
+        ET.SubElement(element, 'pose').text = '0 0 0.45 0 0 0'
+        cylinder = ET.SubElement(ET.SubElement(element, 'geometry'), 'cone')
+        ET.SubElement(cylinder, 'radius').text = '.3'
+        ET.SubElement(cylinder, 'length').text = '.9'
+        if kind == 'visual':
+            ET.SubElement(ET.SubElement(element, 'material'), 'diffuse').text = '1 0.3 0 1'
+    ET.indent(tree, space='  ')
+    tree.write(ROOT / 'oval_world.sdf', encoding='unicode', xml_declaration=True)
+
+
+if __name__ == '__main__':
+    make()
