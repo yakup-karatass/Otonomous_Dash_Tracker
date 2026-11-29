@@ -17,9 +17,14 @@ def generate_launch_description():
     controller=Node(package='dash_lane_tracker',executable='scenario_node',output='screen',
         parameters=[{'calibration_file':LaunchConfiguration('calibration_file'),
                      'show_debug':LaunchConfiguration('show_debug'),
-                     'metrics_directory':LaunchConfiguration('metrics_directory')}])
+                     'metrics_directory':LaunchConfiguration('metrics_directory'),
+                     'closed_course':LaunchConfiguration('closed_course'),
+                     'cruise_speed_mps':LaunchConfiguration('cruise_speed_mps')}])
     return LaunchDescription([
-        DeclareLaunchArgument('calibration_file',default_value=str(share/'config/nominal_windshield.json'),description='Camera calibration JSON path; default is nominal geometry, pending final calibration'),
+        DeclareLaunchArgument('calibration_file',default_value=str(share/'config/closed_course_wide.json'),description='Camera calibration JSON path; default is nominal geometry, pending final calibration'),
+        DeclareLaunchArgument('closed_course',default_value='true',description='Isolated test course with no rear traffic'),
+        DeclareLaunchArgument('cruise_speed_mps',default_value='.5'),
+        DeclareLaunchArgument('slow_speed_mps',default_value='.225'),
         DeclareLaunchArgument('headless',default_value='false'),
         DeclareLaunchArgument('show_debug',default_value='true'),
         DeclareLaunchArgument('metrics_directory',default_value='/tmp/dash_metrics'),
@@ -34,6 +39,6 @@ def generate_launch_description():
                 '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                 '/world/oval_course/set_pose@ros_gz_interfaces/srv/SetEntityPose']),
             Node(package='ros_gz_image',executable='image_bridge',arguments=['/camera/image']),
-            Node(package='dash_lane_tracker',executable='slow_vehicle_controller',parameters=[{'use_sim_time':True}]),
+            Node(package='dash_lane_tracker',executable='slow_vehicle_controller',parameters=[{'use_sim_time':True,'speed_mps':LaunchConfiguration('slow_speed_mps')}]),
             controller]),
     ])

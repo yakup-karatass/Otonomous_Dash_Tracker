@@ -1,8 +1,11 @@
 """Kinematic slow vehicle for the oval: Gazebo set-pose service at 10 Hz."""
 import math
+import signal
 
 import rclpy
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
 from ros_gz_interfaces.srv import SetEntityPose
 
 HALF_STRAIGHT = 40.0
@@ -62,10 +65,30 @@ class SlowVehicle(Node):
 
 
 def main():
-    rclpy.init()
+    # Let callbacks finish before tearing down the ROS context. An asynchronous
+    # signal-driven context shutdown can interrupt construction of service tasks.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = SlowVehicle()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    stopping = False
+
+    def request_stop(*_args):
+        nonlocal stopping
+        stopping = True
+
+    previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
-        rclpy.spin(node)
+        while not stopping and rclpy.ok():
+            executor.spin_once(timeout_sec=.1)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
     finally:
+        if node.pending is not None and not node.pending.done():
+            node.client.remove_pending_request(node.pending)
+            node.pending.cancel()
+        executor.shutdown()
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)

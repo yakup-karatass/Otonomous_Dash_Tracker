@@ -45,6 +45,7 @@ class ScenarioController:
         self.transitions = []
         self.complete = False
         self.missing_lead_frames = 0
+        self.last_path_curvature = 0.0
 
     def transition(self, state, now):
         if state != self.state:
@@ -124,6 +125,10 @@ class ScenarioController:
         if target == 0 and self.speed < .01:
             self.speed = 0.
         curvature=p.get('path_curvature')
+        if self.state == State.STOP_AT_CROSSWALK:
+            curvature=self.last_path_curvature
+        elif curvature is not None and math.isfinite(curvature):
+            self.last_path_curvature=curvature
         if curvature is not None and math.isfinite(curvature):
             yaw=self.speed*(curvature-2*(off-original_offset)/100.)
         else:

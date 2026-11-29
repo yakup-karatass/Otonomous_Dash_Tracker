@@ -14,6 +14,7 @@ from cv_bridge import CvBridge
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, String
@@ -25,6 +26,7 @@ from preprocessing import BevCalibration, BevPreprocessor
 from perception_pipeline import PerceptionPipeline
 from fsm_controller import ScenarioController
 from hud_logger import MetricsLogger, render_hud
+from lane_change_support import destination_polys, visible_destination_clear
 
 
 class ScenarioNode(Node):
@@ -32,6 +34,8 @@ class ScenarioNode(Node):
         super().__init__('oval_scenario_controller')
         self.declare_parameter('calibration_file','')
         self.declare_parameter('show_debug',True)
+        self.declare_parameter('closed_course',False)
+        self.declare_parameter('cruise_speed_mps',.5)
         self.declare_parameter('bev_near_m',5.0)
         self.declare_parameter('camera_forward_m',.88)
         self.declare_parameter('metrics_directory','/tmp/dash_metrics')
@@ -41,7 +45,7 @@ class ScenarioNode(Node):
         self.preprocessor=BevPreprocessor(cal)
         self.perception=PerceptionPipeline(bev_width=cal.bev_size[0],bev_height=cal.bev_size[1],
             lane_width_px=cal.lane_width_px,xm_per_pix=cal.xm_per_pix,ym_per_pix=cal.ym_per_pix)
-        self.controller=ScenarioController(lane_width=cal.lane_width_px*cal.xm_per_pix)
+        self.controller=ScenarioController(cruise_speed=float(self.get_parameter("cruise_speed_mps").value),lane_width=cal.lane_width_px*cal.xm_per_pix)
         self.metrics=MetricsLogger()
         self.bridge=CvBridge()
         self.speed=0.
@@ -103,8 +107,24 @@ class ScenarioNode(Node):
                 center=((left[0]+right[0])*y*y+(left[1]+right[1])*y+left[2]+right[2])/2
                 lateral=(center-cal.bev_size[0]/2)*cal.xm_per_pix
                 state['path_curvature']=-2*lateral/(lookahead*lookahead+lateral*lateral)
-            command=self.controller.update(state,self.speed,dt,start,start,
-                self.clearance and start-self.clearance_stamp<.5)
+            permission=self.clearance and start-self.clearance_stamp<.5
+            if self.get_parameter('closed_course').value and state['left_poly'] is not None and state['right_poly'] is not None:
+                mode=self.controller.state.value
+                destination='LEFT' if mode in ('FOLLOW_SLOW_VEHICLE','OVERTAKE_LANE_CHANGE') else 'RIGHT'
+                dl,dr=destination_polys(state['left_poly'],state['right_poly'],self.current_lane,destination,cal.lane_width_px)
+                permission=visible_destination_clear(processed['bev_enhanced'],processed['valid_mask'],dl,dr,self.perception.obstacle_perception)
+                changing=mode in ('OVERTAKE_LANE_CHANGE','AVOID_CONE_LANE_CHANGE')
+                divider=state['left_poly'] if destination=='LEFT' else state['right_poly']
+                x=divider[0]*(cal.bev_size[1]-1)**2+divider[1]*(cal.bev_size[1]-1)+divider[2]
+                crossed=x>=cal.bev_size[0]/2 if destination=='LEFT' else x<=cal.bev_size[0]/2
+                if changing and destination!=self.current_lane and self.controller.change_distance>5 and crossed:
+                    tracker=self.perception.lane_perception
+                    tracker.reset()
+                    tracker.set_current_lane(destination)
+                    tracker.prev_left=tracker.kf_left.update(dl)
+                    tracker.prev_right=tracker.kf_right.update(dr)
+                    self.current_lane=destination
+            command=self.controller.update(state,self.speed,dt,start,start,permission)
             velocity=Twist()
             velocity.linear.x=command.speed_mps
             velocity.angular.z=command.yaw_rate
@@ -132,7 +152,10 @@ def main():
     node=ScenarioNode()
     try:
         rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
     finally:
-        node.cmd.publish(Twist())
+        if rclpy.ok():
+            node.cmd.publish(Twist())
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()

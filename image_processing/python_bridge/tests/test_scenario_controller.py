@@ -77,3 +77,13 @@ class CompleteStateTests(unittest.TestCase):
         for i in range(8):
             c.update(perception(),0,.1,i,i)
         self.assertEqual(c.state,State.LANE_KEEP_DASHED)
+
+    def test_crosswalk_stripes_do_not_steer_braking_vehicle(self):
+        c=ScenarioController()
+        c.state=State.FINAL_APPROACH
+        c.speed=.5
+        c.update(perception(path_curvature=.04),.5,.1,1,1)
+        result=c.update(perception(path_curvature=-.8,crosswalk_detected=True,crosswalk_dist_m=5),.5,.1,2,2)
+        self.assertEqual(result.state,'STOP_AT_CROSSWALK')
+        self.assertGreater(result.yaw_rate,0)
+        self.assertAlmostEqual(result.yaw_rate,result.speed_mps*.04)
