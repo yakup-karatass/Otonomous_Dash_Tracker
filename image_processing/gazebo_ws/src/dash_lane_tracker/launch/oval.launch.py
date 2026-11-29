@@ -23,8 +23,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('calibration_file',default_value=str(share/'config/closed_course_wide.json'),description='Camera calibration JSON path; default is nominal geometry, pending final calibration'),
         DeclareLaunchArgument('closed_course',default_value='true',description='Isolated test course with no rear traffic'),
-        DeclareLaunchArgument('cruise_speed_mps',default_value='.5'),
-        DeclareLaunchArgument('slow_speed_mps',default_value='.225'),
+        DeclareLaunchArgument('cruise_speed_mps',default_value='2.0'),
+        DeclareLaunchArgument('slow_speed_mps',default_value='0.9'),
         DeclareLaunchArgument('headless',default_value='false'),
         DeclareLaunchArgument('show_debug',default_value='true'),
         DeclareLaunchArgument('metrics_directory',default_value='/tmp/dash_metrics'),

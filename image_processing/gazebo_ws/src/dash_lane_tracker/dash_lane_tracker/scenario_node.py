@@ -35,7 +35,7 @@ class ScenarioNode(Node):
         self.declare_parameter('calibration_file','')
         self.declare_parameter('show_debug',True)
         self.declare_parameter('closed_course',False)
-        self.declare_parameter('cruise_speed_mps',.5)
+        self.declare_parameter('cruise_speed_mps',2.0)
         self.declare_parameter('bev_near_m',5.0)
         self.declare_parameter('camera_forward_m',.88)
         self.declare_parameter('metrics_directory','/tmp/dash_metrics')

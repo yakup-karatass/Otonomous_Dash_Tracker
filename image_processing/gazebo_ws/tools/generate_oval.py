@@ -46,6 +46,11 @@ def make():
         world.remove(world.find(f"model[@name='{name}']"))
     car = world.find("model[@name='dashbot']")
     car.find('pose').text = '-38 -26 0 0 0 0'
+    # Ensure ego camera uses upgraded 640x360 resolution matching closed_course_wide.json
+    cam_img = car.find(".//sensor[@name='camera']/camera/image")
+    if cam_img is not None:
+        cam_img.find('width').text = '640'
+        cam_img.find('height').text = '360'
     ground = ET.SubElement(world, 'model', name='surrounding_ground')
     ET.SubElement(ground, 'static').text = 'true'
     glink = ET.SubElement(ground, 'link', name='ground')
@@ -74,14 +79,32 @@ def make():
     # Stripes lie along travel direction and span both lanes as a group.
     for i in range(8):
         box(link, 'visual', f'crosswalk_{i}', -37, -27.5 + i, .052, 0, 3, .55, .014, '1 1 1 1')
+    # Slow vehicle uses the exact same car geometry as dashbot (chassis, cabin,
+    # angled windscreen, and four wheels), differentiated by crimson-red paint.
     slow = ET.SubElement(world, 'model', name='slow_vehicle')
     ET.SubElement(slow, 'static').text = 'true'
     x, y, yaw = point(30, 26)
     ET.SubElement(slow, 'pose').text = f'{x} {y} 0 0 0 {yaw}'
     slink = ET.SubElement(slow, 'link', name='body')
-    for kind in ('visual', 'collision'):
-        box(slink, kind, 'body_' + kind, 0, 0, .7, 0, 4.0, 1.8, 1.3,
-            '.75 .08 .05 1' if kind == 'visual' else None)
+    box(slink, 'collision', 'chassis_collision', 0, 0, 0.94, 0, 4.0, 1.72, 0.55)
+    box(slink, 'visual', 'lower_body', 0, 0, 0.94, 0, 4.0, 1.72, 0.55, '0.78 0.10 0.08 1')
+    box(slink, 'visual', 'cabin', -0.12, 0, 1.45, 0, 1.9, 1.48, 0.72, '0.86 0.14 0.12 1')
+    windscreen = ET.SubElement(slink, 'visual', name='front_windscreen')
+    ET.SubElement(windscreen, 'pose').text = '0.82 0 1.44 0 0.35 0'
+    ET.SubElement(ET.SubElement(ET.SubElement(windscreen, 'geometry'), 'box'), 'size').text = '0.08 1.43 0.68'
+    ET.SubElement(ET.SubElement(windscreen, 'material'), 'diffuse').text = '0.18 0.30 0.36 1'
+    for wname, wx, wy in (
+        ('front_left_wheel', 1.28, 0.91),
+        ('front_right_wheel', 1.28, -0.91),
+        ('rear_left_wheel', -1.28, 0.91),
+        ('rear_right_wheel', -1.28, -0.91),
+    ):
+        wvis = ET.SubElement(slink, 'visual', name=wname)
+        ET.SubElement(wvis, 'pose').text = f'{wx} {wy} 0.34 1.5708 0 0'
+        cyl = ET.SubElement(ET.SubElement(wvis, 'geometry'), 'cylinder')
+        ET.SubElement(cyl, 'radius').text = '0.34'
+        ET.SubElement(cyl, 'length').text = '0.22'
+        ET.SubElement(ET.SubElement(wvis, 'material'), 'diffuse').text = '0.025 0.025 0.025 1'
     cone = ET.SubElement(world, 'model', name='construction_cone')
     ET.SubElement(cone, 'static').text = 'true'
     x, y, yaw = point(170, 22)

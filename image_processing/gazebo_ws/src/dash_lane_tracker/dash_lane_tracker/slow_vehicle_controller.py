@@ -35,7 +35,7 @@ def oval_pose(s):
 class SlowVehicle(Node):
     def __init__(self):
         super().__init__('slow_vehicle_controller')
-        self.declare_parameter('speed_mps', 0.225)
+        self.declare_parameter('speed_mps', 0.9)
         self.client = self.create_client(SetEntityPose, '/world/oval_course/set_pose')
         self.s = 30.0
         self.last = None

@@ -84,7 +84,7 @@ class ScenarioController:
             self.transition(State.LANE_KEEP_DASHED, now)
         elif self.state == State.LANE_KEEP_DASHED and p.get('divider_type') == 'SOLID':
             self.transition(State.LANE_KEEP_SOLID, now)
-        elif self.state == State.LANE_KEEP_SOLID and p.get('lead_vehicle_detected') and lead is not None and lead < 12:
+        elif self.state == State.LANE_KEEP_SOLID and p.get('lead_vehicle_detected') and lead is not None and lead < 10:
             self.transition(State.FOLLOW_SLOW_VEHICLE, now)
         elif self.state == State.FOLLOW_SLOW_VEHICLE and self.missing_lead_frames >= 8:
             self.transition(State.LANE_KEEP_DASHED if p.get('divider_type') == 'DASHED' else State.LANE_KEEP_SOLID, now)
@@ -100,7 +100,7 @@ class ScenarioController:
         original_offset = off
         target = self.cruise * min(1., math.sqrt(radius / 30.))
         if self.state == State.FOLLOW_SLOW_VEHICLE:
-            target = min(target, max(0., .15 * (lead - 5))) if lead is not None else 0.
+            target = min(target, max(0., .45 * (lead - 2.8))) if lead is not None else 0.
         if self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None:
             target = min(target, max(0., .15 * (cone - 4)))
         if changing:
@@ -121,7 +121,7 @@ class ScenarioController:
             target = min(target, math.sqrt(max(0., 2 * .25 * (zebra - 2)))) if zebra is not None else 0.
             if zebra is not None and zebra <= 2:
                 target = 0.
-        self.speed += max(-.5*dt, min(.25*dt, target - self.speed))
+        self.speed += max(-1.0*dt, min(.6*dt, target - self.speed))
         if target == 0 and self.speed < .01:
             self.speed = 0.
         curvature=p.get('path_curvature')
@@ -133,7 +133,7 @@ class ScenarioController:
             yaw=self.speed*(curvature-2*(off-original_offset)/100.)
         else:
             yaw = -self.speed * .18 * off
-        cmd = Command(self.speed, max(-.15, min(.15, yaw)), self.state.value, target_lane)
+        cmd = Command(self.speed, max(-.25, min(.25, yaw)), self.state.value, target_lane)
         cmd.finished = self.state == State.STOP_AT_CROSSWALK and self.speed == 0 and abs(speed) < .02
         self.complete = cmd.finished
         return cmd

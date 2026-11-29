@@ -40,8 +40,8 @@ class BevCalibration:
 
 class BevPreprocessor:
     """Return raw and enhanced BGR BEV images and a valid-road-plane mask."""
-    def __init__(self, calibration, strength=0.8, near_strength=0.05,
-                 clahe_clip=1.5):
+    def __init__(self, calibration, strength=1.8, near_strength=0.35,
+                 clahe_clip=2.8):
         self.calibration = calibration
         self.M, self.M_inv = calibration.matrices()
         if not (0 <= near_strength <= strength <= 3):
@@ -64,7 +64,7 @@ class BevPreprocessor:
         lab = cv2.cvtColor(denoised, cv2.COLOR_BGR2LAB)
         lab[:, :, 0] = self.clahe.apply(lab[:, :, 0])
         enhanced = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
-        blurred = cv2.GaussianBlur(enhanced, (0, 0), 1.0)
+        blurred = cv2.GaussianBlur(enhanced, (0, 0), 1.2)
         sharpened = enhanced.astype(np.float32) + self.weights * (
             enhanced.astype(np.float32) - blurred.astype(np.float32))
         sharpened = np.clip(sharpened, 0, 255).astype(np.uint8)
