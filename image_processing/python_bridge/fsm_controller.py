@@ -45,6 +45,7 @@ class ScenarioController:
         self.transitions = []
         self.complete = False
         self.missing_lead_frames = 0
+        self.change_blocked_frames = 0
         self.last_path_curvature = 0.0
 
     def transition(self, state, now):
@@ -53,6 +54,10 @@ class ScenarioController:
             self.state = state
             self.centered_frames = 0
             self.change_distance = 0.0
+            self.change_blocked_frames = 0
+            if state in (State.LANE_KEEP_SOLID, State.FOLLOW_SLOW_VEHICLE):
+                # Never carry stale dashed counts into solid/following states
+                self.dashed_frames = 0
 
     def update(self, perception, speed, dt, now, stamp, clearance=False):
         cmd = Command(state=self.state.value)
@@ -90,23 +95,30 @@ class ScenarioController:
             self.transition(State.LANE_KEEP_DASHED if p.get('divider_type') == 'DASHED' else State.LANE_KEEP_SOLID, now)
         elif self.state == State.FOLLOW_SLOW_VEHICLE and self.dashed_frames >= 7 and clearance:
             self.transition(State.OVERTAKE_LANE_CHANGE, now)
-        elif self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None and cone < 14:
-            if clearance and self.dashed_frames >= 7:
+        elif self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None and cone < 16:
+            if clearance and self.dashed_frames >= 5:
                 self.transition(State.AVOID_CONE_LANE_CHANGE, now)
-        elif self.state == State.FINAL_APPROACH and p.get('crosswalk_detected') and zebra is not None and zebra < 8:
+        elif self.state == State.FINAL_APPROACH and p.get('crosswalk_detected') and zebra is not None and zebra < 10:
             self.transition(State.STOP_AT_CROSSWALK, now)
         changing = self.state in (State.OVERTAKE_LANE_CHANGE, State.AVOID_CONE_LANE_CHANGE)
         target_lane = 'LEFT' if self.state in (State.OVERTAKE_LANE_CHANGE, State.CRUISE_ADJACENT_LANE) else 'RIGHT'
         original_offset = off
         target = self.cruise * min(1., math.sqrt(radius / 30.))
         if self.state == State.FOLLOW_SLOW_VEHICLE:
-            target = min(target, max(0., .45 * (lead - 2.8))) if lead is not None else 0.
-        if self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None:
-            target = min(target, max(0., .15 * (cone - 4)))
+            target = min(target, max(0., .55 * (lead - 2.6))) if lead is not None else 0.
+        if self.state == State.CRUISE_ADJACENT_LANE and p.get('cone_detected') and cone is not None and cone < 10:
+            target = min(target, max(0., .35 * (cone - 3.5)))
         if changing:
             if not clearance:
-                target = 0.
+                self.change_blocked_frames += 1
+                # Debounce brief 1-4 frame clearance flickers during an active lane change
+                # so the vehicle does not hesitate/stall while bypassing a cone.
+                if self.change_blocked_frames >= 5:
+                    target = 0.
+                else:
+                    self.change_distance += max(speed, 0) * dt
             else:
+                self.change_blocked_frames = 0
                 self.change_distance += max(speed, 0) * dt
             u = min(1., self.change_distance / 18.)
             blend = u*u*(3-2*u)
@@ -118,14 +130,18 @@ class ScenarioController:
             if self.centered_frames >= 5:
                 self.transition(State.CRUISE_ADJACENT_LANE if target_lane == 'LEFT' else State.FINAL_APPROACH, now)
         if self.state == State.STOP_AT_CROSSWALK:
-            target = min(target, math.sqrt(max(0., 2 * .25 * (zebra - 2)))) if zebra is not None else 0.
+            target = min(target, math.sqrt(max(0., 2 * .65 * (zebra - 2)))) if zebra is not None else 0.
             if zebra is not None and zebra <= 2:
                 target = 0.
-        self.speed += max(-1.0*dt, min(.6*dt, target - self.speed))
+        self.speed += max(-1.8*dt, min(1.0*dt, target - self.speed))
         if target == 0 and self.speed < .01:
             self.speed = 0.
         curvature=p.get('path_curvature')
-        if self.state == State.STOP_AT_CROSSWALK:
+        # Hold clean road curvature whenever a crosswalk is detected ahead (not just
+        # after STOP_AT_CROSSWALK starts) so zebra stripes never make the car swerve.
+        if self.state == State.STOP_AT_CROSSWALK or (
+            self.state == State.FINAL_APPROACH and p.get('crosswalk_detected')
+        ):
             curvature=self.last_path_curvature
         elif curvature is not None and math.isfinite(curvature):
             self.last_path_curvature=curvature
@@ -133,7 +149,7 @@ class ScenarioController:
             yaw=self.speed*(curvature-2*(off-original_offset)/100.)
         else:
             yaw = -self.speed * .18 * off
-        cmd = Command(self.speed, max(-.25, min(.25, yaw)), self.state.value, target_lane)
+        cmd = Command(self.speed, max(-.35, min(.35, yaw)), self.state.value, target_lane)
         cmd.finished = self.state == State.STOP_AT_CROSSWALK and self.speed == 0 and abs(speed) < .02
         self.complete = cmd.finished
         return cmd

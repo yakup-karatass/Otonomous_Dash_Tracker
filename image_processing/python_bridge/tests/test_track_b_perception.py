@@ -59,6 +59,16 @@ def make_synthetic_bev(
 
 
 class TestTrackBLanePerception(unittest.TestCase):
+    def test_b1_segmentation_preserves_three_line_two_lane_road(self):
+        # A normal two-lane oval road has 3 parallel white markings (inner border,
+        # center divider, outer border). Crosswalk suppression must NEVER wipe them.
+        bev = np.full((H, W, 3), 65, dtype=np.uint8)
+        for cx in (160, 320, 480):
+            bev[:, cx - 4:cx + 4] = (240, 240, 240)
+        mask = segment_lanes(bev)
+        for cx in (160, 320, 480):
+            self.assertGreater(mask[20:, cx - 6:cx + 6].any(axis=1).mean(), 0.90)
+
     def test_b1_segmentation_preserves_inter_dash_gaps(self):
         bev = make_synthetic_bev(left_dashed=True, right_dashed=False, phase=10)
         mask = segment_lanes(bev)
@@ -170,6 +180,19 @@ class TestTrackBLanePerception(unittest.TestCase):
         self.assertEqual(res.current_lane, "LEFT")
         self.assertEqual(res.divider_type, "DASHED")
 
+    def test_b3_solid_line_with_warp_padding_and_small_seam_never_flips_dashed(self):
+        lp = LanePerception(LaneCalibration(W, H, 320.0), initial_lane="RIGHT", vote_window=9)
+        # Simulate BEV warp padding covering bottom 40% of left divider + a 16 px seam break
+        valid_mask = np.full((H, W), 255, dtype=np.uint8)
+        valid_mask[220:, :220] = 0
+        solid = make_synthetic_bev(left_dashed=False, right_dashed=False)
+        solid[110:126, 150:170] = 65  # 16 px shadow/seam break (well below 4 m dash gap)
+        solid[valid_mask == 0] = 0
+
+        for _ in range(15):
+            res = lp.process(solid, valid_mask=valid_mask)
+            self.assertEqual(res.divider_type, "SOLID")
+
 
 class TestTrackBObstacleAndCrosswalkPerception(unittest.TestCase):
     def setUp(self):
@@ -228,6 +251,15 @@ class TestTrackBObstacleAndCrosswalkPerception(unittest.TestCase):
         expected_dist = (H - 1 - 205) * (30.0 / 360.0)
         self.assertAlmostEqual(state["crosswalk_dist_m"], expected_dist, delta=1.5)
         self.assertFalse(state["lead_vehicle_detected"])
+        # Zebra stripes must not corrupt lane centering
+        self.assertAlmostEqual(state["lane_center_offset_m"], 0.0, delta=0.15)
+
+    def test_orange_cone_does_not_contaminate_lane_segmentation_mask(self):
+        bev = make_synthetic_bev(left_dashed=True, right_dashed=False)
+        cv2.circle(bev, (320, 180), 18, (15, 120, 245), -1)
+        mask = segment_lanes(bev)
+        # No lane-mask pixels should appear on the orange cone itself
+        self.assertEqual(int(mask[168:192, 308:332].sum()), 0)
 
     def test_contract_2_schema_exact_keys(self):
         bev = make_synthetic_bev()

@@ -102,23 +102,34 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
     enhanced_annotated = enhanced.copy()
 
     # 1. Lane corridor & boundary curves (drawn on BEV overlay + Enhanced BEV panel)
+    debug = perception.get('debug_overlays', {})
     left, right = perception.get('left_poly'), perception.get('right_poly')
     if left is not None and right is not None:
-        y = np.arange(raw.shape[0])
+        # When a crosswalk is detected ahead, terminate the highlighted path cleanly
+        # at the crosswalk rather than projecting past the zebra stripes.
+        y_start = 0
+        cw_bbox = debug.get('crosswalk_bbox')
+        if perception.get('crosswalk_detected') and cw_bbox is not None and len(cw_bbox) == 4:
+            cw_bottom = int(cw_bbox[1]) + int(cw_bbox[3])
+            if 0 < cw_bottom < raw.shape[0] - 12:
+                y_start = cw_bottom
+        y = np.arange(y_start, raw.shape[0])
         lx = np.clip(np.polyval(left, y), 0, raw.shape[1] - 1)
         rx = np.clip(np.polyval(right, y), 0, raw.shape[1] - 1)
-        polygon = np.vstack([np.column_stack((lx, y)), np.column_stack((rx, y))[::-1]]).astype(np.int32)
-        cv2.fillPoly(overlay, [polygon], (0, 125, 45))
-        corridor_tint = enhanced_annotated.copy()
-        cv2.fillPoly(corridor_tint, [polygon], (40, 150, 60))
-        enhanced_annotated = cv2.addWeighted(enhanced_annotated, 0.78, corridor_tint, 0.22, 0)
-        for pts_x in (lx, rx):
-            curve = np.column_stack((pts_x, y)).astype(np.int32)
-            cv2.polylines(overlay, [curve], False, (255, 220, 40), 3, cv2.LINE_AA)
-            cv2.polylines(enhanced_annotated, [curve], False, (255, 235, 90), 3, cv2.LINE_AA)
+        valid = rx > (lx + 8)
+        if np.count_nonzero(valid) >= 2:
+            yv, lxv, rxv = y[valid], lx[valid], rx[valid]
+            polygon = np.vstack([np.column_stack((lxv, yv)), np.column_stack((rxv, yv))[::-1]]).astype(np.int32)
+            cv2.fillPoly(overlay, [polygon], (0, 125, 45))
+            corridor_tint = enhanced_annotated.copy()
+            cv2.fillPoly(corridor_tint, [polygon], (40, 150, 60))
+            enhanced_annotated = cv2.addWeighted(enhanced_annotated, 0.78, corridor_tint, 0.22, 0)
+            for pts_x in (lxv, rxv):
+                curve = np.column_stack((pts_x, yv)).astype(np.int32)
+                cv2.polylines(overlay, [curve], False, (255, 220, 40), 3, cv2.LINE_AA)
+                cv2.polylines(enhanced_annotated, [curve], False, (255, 235, 90), 3, cv2.LINE_AA)
 
     # 2. Hazard bounding boxes in BEV (projected to camera AND shown on Enhanced BEV)
-    debug = perception.get('debug_overlays', {})
     for key, color, thickness in (
         ('lead_vehicle_bbox', (40, 50, 255), 3),
         ('cone_bbox', (0, 140, 255), 4),
@@ -152,21 +163,19 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
             lbl_y = max(62, ry1 - 24)
             _draw_pill(view, rx1, lbl_y, cone_label, (0, 115, 245), (255, 255, 255), scale=0.45, pad_x=7, pad_y=4)
 
-    # 4. Top Telemetry Bar (clean 3-zone dark slate banner with crisp white/cyan typography)
+    # 4. Top Telemetry Bar (clean dark slate banner with crisp white typography)
     _blend_rect(view, 0, 0, HUD_W, 56, color=(18, 22, 28), alpha=0.84)
     cv2.line(view, (0, 56), (HUD_W, 56), (90, 105, 125), 1)
 
-    state_str = getattr(command, 'state', 'UNKNOWN')
     divider = perception.get('divider_type', 'UNKNOWN')
     div_bg = (40, 145, 65) if divider == 'DASHED' else ((35, 55, 195) if divider == 'SOLID' else (90, 95, 105))
 
-    x_cursor = _draw_pill(view, 12, 13, state_str, _state_badge_color(state_str), scale=0.46)
-    x_cursor = _draw_pill(view, x_cursor + 8, 13, divider, div_bg, scale=0.46)
+    x_cursor = _draw_pill(view, 12, 13, divider, div_bg, scale=0.46)
 
     cte_cm = float(perception.get('lane_center_offset_m', 0.0)) * 100.0
     radius_m = float(perception.get('curvature_radius_m', 0.0))
     metrics_txt = f'SPD {speed:.2f} m/s   |   CTE {cte_cm:+.1f} cm   |   R {radius_m:.0f} m   |   {fps:.1f} FPS'
-    cv2.putText(view, metrics_txt, (x_cursor + 16, 33), FONT_BODY, 0.50,
+    cv2.putText(view, metrics_txt, (x_cursor + 18, 33), FONT_BODY, 0.52,
                 (255, 255, 255), 1, cv2.LINE_AA)
 
     # 5. Bottom-Left Side-by-Side BEV Comparison Dock (Raw BEV vs Enhanced BEV)
@@ -179,7 +188,7 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
 
     for idx, (title, img_bev, accent) in enumerate((
         ('RAW BEV', raw, (180, 190, 205)),
-        ('ENHANCED BEV (+CLAHE / SHARP)', enhanced_annotated, (120, 245, 175)),
+        ('ENHANCED BEV', enhanced_annotated, (120, 245, 175)),
     )):
         px = dock_x0 + idx * (pw + gap)
         cv2.rectangle(view, (px, dock_y), (px + pw, dock_y + hdr_h), (28, 32, 40), -1)

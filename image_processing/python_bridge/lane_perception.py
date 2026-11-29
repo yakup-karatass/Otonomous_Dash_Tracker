@@ -135,13 +135,14 @@ def segment_lanes(
             r = np.minimum(left_diff, right_diff)
             np.maximum(ridge[:, d:-d], r, out=ridge[:, d:-d])
 
-    # 1) HLS/HSV white lane mask (+ yellow lane paint fallback)
+    # 1) HLS/HSV white lane mask (+ yellow lane paint fallback, excluding orange cones)
+    orange_cone = (hsv[..., 0] <= 23) & (s_ch >= 100) & (v_ch >= 80)
     white_color = (l_ch >= hls_l_min) & (s_ch <= hsv_s_max) & (v_ch >= hsv_v_min)
     yellow_color = (
-        (hsv[..., 0] >= 15) & (hsv[..., 0] <= 38)
+        (hsv[..., 0] >= 24) & (hsv[..., 0] <= 38)
         & (s_ch >= 75) & (v_ch >= 110)
     )
-    color_mask = (white_color | yellow_color) & (ridge >= 20)
+    color_mask = (white_color | yellow_color) & (ridge >= 20) & (~orange_cone)
 
     # 2) Sobel-X gradient magnitude (highlights vertical/curved lane edges)
     sobelx = np.abs(cv2.Sobel(l_ch, cv2.CV_32F, 1, 0, ksize=3))
@@ -150,8 +151,13 @@ def segment_lanes(
         sobel_scaled = (255.0 * sobelx / sx_max).astype(np.uint8)
     else:
         sobel_scaled = np.zeros((H, W), dtype=np.uint8)
-    # Require Sobel-X edges to lie on bright, low-saturation or yellow paint
-    grad_mask = (sobel_scaled >= sobel_x_min) & (ridge >= 18) & ((s_ch <= 85) | yellow_color)
+    # Require Sobel-X edges to lie on bright, low-saturation or yellow paint (never orange cones)
+    grad_mask = (
+        (sobel_scaled >= sobel_x_min)
+        & (ridge >= 18)
+        & ((s_ch <= 85) | yellow_color)
+        & (~orange_cone)
+    )
 
     combined = (color_mask | grad_mask) & valid_inner
     top_cut = int(round(top_crop_frac * H))
@@ -164,6 +170,26 @@ def segment_lanes(
         cv2.MORPH_OPEN,
         np.ones((2, 2), np.uint8),
     ) > 0
+
+    # Suppress densely packed zebra crosswalk bands (>= 5 closely spaced stripes)
+    # while NEVER touching normal 3-line two-lane roads (outer + divider + outer).
+    band_h = 24
+    for y1 in range(top_cut, H, band_h // 2):
+        y2 = min(H, y1 + band_h)
+        band = mask[y1:y2]
+        col_fill = band.mean(axis=0) >= 0.35
+        transitions = np.diff(col_fill.astype(np.int8), prepend=0, append=0)
+        starts = np.flatnonzero(transitions == 1)
+        ends = np.flatnonzero(transitions == -1)
+        stripes = [(int(s), int(e)) for s, e in zip(starts, ends) if 5 <= (e - s) <= 75]
+        if len(stripes) >= 5:
+            centers = [0.5 * (s + e) for s, e in stripes]
+            mean_spacing = float(np.mean(np.diff(centers)))
+            if mean_spacing <= 75.0:
+                inner_lo = stripes[0][0]
+                inner_hi = stripes[-1][1]
+                mask[y1:y2, inner_lo:inner_hi] = False
+
     return mask
 
 
@@ -299,22 +325,24 @@ class DividerClassifier:
 
     Samples a narrow curved strip strictly along the center-divider polynomial
     (never the outer shoulder line), projects it to a 1D vertical binary
-    profile, and classifies via:
+    profile over *valid* (in-FOV) BEV rows only, and classifies via:
       1. Explicit dark-gap transitions (white -> black -> white) & max gap length
-      2. Vertical duty cycle (fill ratio)
+      2. Vertical duty cycle (fill ratio over valid rows only)
       3. Connected component count along the divider strip
-      4. Majority-voting temporal hysteresis buffer (5-7 frames)
+      4. Asymmetric temporal hysteresis buffer (prevents false DASHED on solid)
     """
 
     def __init__(
         self,
-        vote_window=7,
+        vote_window=9,
         strip_half_width=14,
-        min_gap_px=12,
-        solid_min_duty=0.85,
+        min_gap_px=28,
+        solid_min_duty=0.80,
         dashed_min_duty=0.15,
-        dashed_max_duty=0.78,
-        min_component_area=18,
+        dashed_max_duty=0.76,
+        min_component_area=30,
+        min_valid_rows=80,
+        solid_to_dashed_ratio=0.75,
         top_crop_frac=0.05,
     ):
         self.vote_window = int(vote_window)
@@ -324,6 +352,8 @@ class DividerClassifier:
         self.dashed_min_duty = float(dashed_min_duty)
         self.dashed_max_duty = float(dashed_max_duty)
         self.min_component_area = int(min_component_area)
+        self.min_valid_rows = int(min_valid_rows)
+        self.solid_to_dashed_ratio = float(solid_to_dashed_ratio)
         self.top_crop_frac = float(top_crop_frac)
         self.reset()
 
@@ -331,15 +361,15 @@ class DividerClassifier:
         self.votes = deque(maxlen=self.vote_window)
         self.last_label = "SOLID"
 
-    def _extract_divider_strip(self, mask, divider_poly):
-        """Extract a straightened (span_h, 2*half_w+1) uint8 strip along divider_poly."""
+    def _extract_divider_strip(self, mask, divider_poly, valid_mask=None):
+        """Extract straightened (span_h, 2*half_w+1) strip and per-row validity."""
         H, W = mask.shape[:2]
         y_start = int(round(self.top_crop_frac * H))
         ys = np.arange(y_start, H, dtype=np.int32)
         span_h = len(ys)
         strip_w = 2 * self.strip_half_width + 1
         if span_h <= 0:
-            return np.zeros((1, strip_w), dtype=np.uint8)
+            return np.zeros((1, strip_w), dtype=np.uint8), np.zeros(1, dtype=bool)
 
         cx = np.rint(_eval_poly(divider_poly, ys.astype(np.float64))).astype(np.int32)
         offsets = np.arange(-self.strip_half_width, self.strip_half_width + 1, dtype=np.int32)
@@ -347,24 +377,41 @@ class DividerClassifier:
         in_bounds = (xs >= 0) & (xs < W)
         xs_clipped = np.clip(xs, 0, W - 1)
         strip = mask[ys[:, None], xs_clipped] & in_bounds
-        return strip.astype(np.uint8)
 
-    def analyze_frame(self, mask, divider_poly):
+        if valid_mask is not None:
+            valid_bool = valid_mask > 0
+            valid_strip = valid_bool[ys[:, None], xs_clipped] & in_bounds
+            valid_rows = valid_strip.mean(axis=1) >= 0.5
+        else:
+            valid_rows = in_bounds.mean(axis=1) >= 0.5
+
+        return strip.astype(np.uint8), valid_rows
+
+    def analyze_frame(self, mask, divider_poly, valid_mask=None):
         """Analyze one frame's center-divider strip and return (vote, metrics)."""
         if divider_poly is None:
             return None, {"duty_cycle": 0.0, "max_gap_px": 0, "gap_count": 0, "components": 0}
 
-        strip = self._extract_divider_strip(mask, divider_poly)
-        profile = strip.any(axis=1)
+        strip, valid_rows = self._extract_divider_strip(mask, divider_poly, valid_mask=valid_mask)
+        if int(np.count_nonzero(valid_rows)) < self.min_valid_rows:
+            return None, {"duty_cycle": 0.0, "max_gap_px": 0, "gap_count": 0, "components": 0}
+
+        # Restrict analysis strictly to in-FOV valid rows so warp padding never
+        # lowers duty_cycle and causes a solid line to look dashed.
+        strip_valid = strip[valid_rows]
+        profile = strip_valid.any(axis=1)
         total_rows = int(len(profile))
         if total_rows == 0 or not np.any(profile):
             return None, {"duty_cycle": 0.0, "max_gap_px": 0, "gap_count": 0, "components": 0}
 
         duty_cycle = float(profile.mean())
 
-        # 1) Explicit white -> black -> white internal dark-gap measurement
+        # 1) Explicit white -> black -> white internal dark-gap measurement,
+        #    plus leading/trailing valid asphalt gaps for a single isolated dash.
         on_rows = np.flatnonzero(profile)
         first, last = int(on_rows[0]), int(on_rows[-1])
+        leading_gap = first
+        trailing_gap = (total_rows - 1) - last
         max_gap_px = 0
         gap_count = 0
         run = 0
@@ -382,30 +429,32 @@ class DividerClassifier:
         if run >= self.min_gap_px:
             gap_count += 1
 
-        # 2) Connected components on the straightened divider strip
-        num_labels, _, stats, _ = cv2.connectedComponentsWithStats(strip, connectivity=8)
+        # 2) Connected components on the valid straightened divider strip
+        num_labels, _, stats, _ = cv2.connectedComponentsWithStats(strip_valid, connectivity=8)
         valid_components = 0
         for lbl in range(1, num_labels):
             if int(stats[lbl, cv2.CC_STAT_AREA]) >= self.min_component_area:
                 valid_components += 1
 
-        # 3) Classification rule (Task B3):
-        #    SOLID only when duty_cycle > 0.85 AND no dark gap >= min_gap_px.
-        #    DASHED when explicit dark gaps >= min_gap_px appear (even with 2+
-        #    steady dashes in view) and duty cycle is in the dashed range.
-        if duty_cycle > self.solid_min_duty and max_gap_px < self.min_gap_px:
+        # 3) Classification rule (strictly requires explicit large dark gap(s) for DASHED):
+        #    A solid line with no gap >= min_gap_px is NEVER classified as DASHED,
+        #    even if partially cropped by warp padding or a small seam/shadow.
+        isolated_dash = (
+            leading_gap >= self.min_gap_px
+            and trailing_gap >= self.min_gap_px
+            and duty_cycle <= 0.45
+        )
+        if duty_cycle >= self.solid_min_duty and max_gap_px < self.min_gap_px:
             vote = "SOLID"
         elif (
             max_gap_px >= self.min_gap_px
             and self.dashed_min_duty <= duty_cycle <= self.dashed_max_duty
         ) or (
-            valid_components >= 2 and max_gap_px >= self.min_gap_px
-        ) or (
-            duty_cycle <= 0.65 and (gap_count >= 1 or valid_components >= 1)
-        ):
+            valid_components >= 2 and max_gap_px >= self.min_gap_px and duty_cycle <= 0.80
+        ) or isolated_dash:
             vote = "DASHED"
         else:
-            # Borderline high duty cycle with tiny noise gap -> conservative SOLID
+            # Conservative fail-safe: no clear inter-dash gap -> SOLID
             vote = "SOLID"
 
         metrics = {
@@ -417,17 +466,29 @@ class DividerClassifier:
         }
         return vote, metrics
 
-    def update(self, mask, divider_poly):
-        """Update majority-voting hysteresis buffer and return ('SOLID'|'DASHED', metrics)."""
-        vote, metrics = self.analyze_frame(mask, divider_poly)
+    def update(self, mask, divider_poly, valid_mask=None):
+        """Update asymmetric hysteresis voting buffer and return ('SOLID'|'DASHED', metrics)."""
+        vote, metrics = self.analyze_frame(mask, divider_poly, valid_mask=valid_mask)
         if vote is not None:
             self.votes.append(vote)
+            n = len(self.votes)
             dashed_votes = sum(1 for v in self.votes if v == "DASHED")
-            solid_votes = len(self.votes) - dashed_votes
-            if dashed_votes > solid_votes:
-                self.last_label = "DASHED"
-            elif solid_votes > dashed_votes:
-                self.last_label = "SOLID"
+            solid_votes = n - dashed_votes
+            dashed_ratio = dashed_votes / n
+
+            if self.last_label == "SOLID":
+                # Require strong sustained consensus to leave SOLID (prevents
+                # intermittent noise on a solid line from triggering an overtake).
+                recent_dashed = n >= 3 and all(v == "DASHED" for v in list(self.votes)[-3:])
+                if (n < 3 and dashed_votes == n) or (
+                    n >= 3 and dashed_ratio >= self.solid_to_dashed_ratio and recent_dashed
+                ):
+                    self.last_label = "DASHED"
+            else:
+                # Switch back to conservative SOLID as soon as SOLID reaches majority.
+                if solid_votes > dashed_votes:
+                    self.last_label = "SOLID"
+
         metrics["stable_label"] = self.last_label
         metrics["buffer_size"] = len(self.votes)
         return self.last_label, metrics
@@ -562,7 +623,9 @@ class LanePerception:
 
         # B3: Strict center-divider sampling (left boundary in RIGHT lane, right boundary in LEFT lane)
         divider_poly = filt_l if self.current_lane == "RIGHT" else filt_r
-        divider_type, divider_metrics = self.divider_clf.update(mask, divider_poly)
+        divider_type, divider_metrics = self.divider_clf.update(
+            mask, divider_poly, valid_mask=valid_mask
+        )
 
         return LaneResult(
             left_poly=left_out,

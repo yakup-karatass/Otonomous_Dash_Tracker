@@ -35,7 +35,7 @@ class ScenarioNode(Node):
         self.declare_parameter('calibration_file','')
         self.declare_parameter('show_debug',True)
         self.declare_parameter('closed_course',False)
-        self.declare_parameter('cruise_speed_mps',2.0)
+        self.declare_parameter('cruise_speed_mps',3.2)
         self.declare_parameter('bev_near_m',5.0)
         self.declare_parameter('camera_forward_m',.88)
         self.declare_parameter('metrics_directory','/tmp/dash_metrics')
@@ -91,6 +91,9 @@ class ScenarioNode(Node):
         if dt<=0 or dt>.5:
             self.controller.reset()
             self.perception.reset()
+            self.current_lane='RIGHT'
+            self.clearance=False
+            self.clearance_stamp=0.
             self.cmd.publish(Twist())
             return
         try:
@@ -117,7 +120,7 @@ class ScenarioNode(Node):
                 divider=state['left_poly'] if destination=='LEFT' else state['right_poly']
                 x=divider[0]*(cal.bev_size[1]-1)**2+divider[1]*(cal.bev_size[1]-1)+divider[2]
                 crossed=x>=cal.bev_size[0]/2 if destination=='LEFT' else x<=cal.bev_size[0]/2
-                if changing and destination!=self.current_lane and self.controller.change_distance>5 and crossed:
+                if changing and destination!=self.current_lane and self.controller.change_distance>3.0 and crossed:
                     tracker=self.perception.lane_perception
                     tracker.reset()
                     tracker.set_current_lane(destination)
