@@ -48,8 +48,8 @@ def _ipm_matrix(h, w):
     # source polygon below the horizon so bright sky cannot masquerade as lane.
     # Order: lower-left, lower-right, upper-right, upper-left.
     src = np.float32([
-        [0.00 * w, 0.58 * h], [1.00 * w, 0.58 * h],
-        [0.70 * w, 0.25 * h], [0.30 * w, 0.25 * h],
+        [0.00 * w, 0.57 * h], [1.00 * w, 0.57 * h],
+        [0.70 * w, 0.31 * h], [0.30 * w, 0.31 * h],
     ])
     dst = np.float32([[160, BEV_H], [480, BEV_H], [480, 0], [160, 0]])
     return cv2.getPerspectiveTransform(src, dst)

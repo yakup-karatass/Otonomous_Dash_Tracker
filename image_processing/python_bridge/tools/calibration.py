@@ -1,64 +1,140 @@
+import argparse
+from pathlib import Path
+
 import cv2
 import numpy as np
 
-# Kaydırıcılar hareket ettikçe çalışacak boş fonksiyon
-def bos(x): pass
+WIN = "IPM Calibration"
+BEV_W, BEV_H = 640, 360
 
-img = cv2.imread('/workspace/image_processing/python_bridge/tools/kalibrasyon.png')
-h, w = img.shape[:2]
 
-# Arayüz penceresini oluştur
-cv2.namedWindow('Ayarlar', cv2.WINDOW_NORMAL)
-cv2.resizeWindow('Ayarlar', 400, 250)
+def _noop(_val):
+    pass
 
-# Kaydırıcıları (Trackbar) ekle (Başlangıç değerleri bizim son denediğimiz oranlar)
-cv2.createTrackbar('Ust_Y (%)', 'Ayarlar', 12, 100, bos)
-cv2.createTrackbar('Alt_Y (%)', 'Ayarlar', 25, 100, bos)
-cv2.createTrackbar('Ust_X_Kenar (%)', 'Ayarlar', 35, 50, bos)
-cv2.createTrackbar('Alt_X_Kenar (%)', 'Ayarlar', 5, 50, bos)
 
-print("Pencereler açıldı. Ayarları yapın ve çıkmak için 'q' veya 'ESC' tuşuna basın.")
+def format_ipm_snippet(ux, uy, ax, ay):
+    return (
+        "\n--- EN IYI DEGERLER (cv_pipeline.py -> _ipm_matrix) ---\n"
+        "src = np.float32([\n"
+        f"    [{ax:.2f} * w, {ay:.2f} * h], [{1.0 - ax:.2f} * w, {ay:.2f} * h],\n"
+        f"    [{1.0 - ux:.2f} * w, {uy:.2f} * h], [{ux:.2f} * w, {uy:.2f} * h],\n"
+        "])\n"
+    )
 
-while True:
-    # Kaydırıcılardaki anlık değerleri oku ve oranlara (0.0 - 1.0) çevir
-    uy = cv2.getTrackbarPos('Ust_Y (%)', 'Ayarlar') / 100.0
-    ay = cv2.getTrackbarPos('Alt_Y (%)', 'Ayarlar') / 100.0
-    ux = cv2.getTrackbarPos('Ust_X_Kenar (%)', 'Ayarlar') / 100.0
-    ax = cv2.getTrackbarPos('Alt_X_Kenar (%)', 'Ayarlar') / 100.0
 
-    # Simetrik yamuk noktalarını oluştur
+def build_canvas(img, ux, uy, ax, ay):
+    h, w = img.shape[:2]
     src = np.float32([
-        [ax * w, ay * h],           # Sol Alt
-        [(1.0 - ax) * w, ay * h],   # Sağ Alt
-        [(1.0 - ux) * w, uy * h],   # Sağ Üst
-        [ux * w, uy * h]            # Sol Üst
+        [ax * w, ay * h],           # Sol Alt (Bottom-Left)
+        [(1.0 - ax) * w, ay * h],   # Sag Alt (Bottom-Right)
+        [(1.0 - ux) * w, uy * h],   # Sag Ust (Top-Right)
+        [ux * w, uy * h],           # Sol Ust (Top-Left)
     ])
-    
-    # Kuşbakışı hedefini oluştur ve dönüştür
-    dst = np.float32([[160, 360], [480, 360], [480, 0], [160, 0]])
+    dst = np.float32([[160, BEV_H], [480, BEV_H], [480, 0], [160, 0]])
+
+    preview = img.copy()
+    pts = src.astype(np.int32)
+    cv2.polylines(preview, [pts], True, (0, 255, 0), 2)
+    for label, (px, py) in zip(("BL", "BR", "TR", "TL"), pts):
+        cv2.circle(preview, (int(px), int(py)), 4, (0, 200, 255), -1)
+        cv2.putText(preview, label, (int(px) + 5, max(12, int(py) - 4)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
+
+    invalid_geom = uy >= ay or ux >= 0.49 or ax >= 0.49
+    if invalid_geom:
+        bev = np.zeros((BEV_H, BEV_W, 3), dtype=np.uint8)
+        cv2.putText(bev, "Invalid trapezoid: ensure Top Y < Bot Y",
+                    (40, BEV_H // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.75,
+                    (60, 60, 255), 2, cv2.LINE_AA)
+    else:
+        try:
+            M = cv2.getPerspectiveTransform(src, dst)
+            bev = cv2.warpPerspective(img, M, (BEV_W, BEV_H), flags=cv2.INTER_LINEAR)
+        except cv2.error:
+            bev = np.zeros((BEV_H, BEV_W, 3), dtype=np.uint8)
+
+    # Side-by-side 640x360 tiles (total width 1280 gives trackbars plenty of room)
+    left_tile = cv2.resize(preview, (BEV_W, BEV_H), interpolation=cv2.INTER_AREA)
+    right_tile = bev
+
+    for tile, title in (
+        (left_tile, "1. Original Camera (Green Trapezoid)"),
+        (right_tile, "2. Bird's-Eye View (640x360)"),
+    ):
+        cv2.rectangle(tile, (0, 0), (BEV_W, 28), (20, 20, 20), -1)
+        cv2.putText(tile, title, (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
+                    (255, 255, 255), 1, cv2.LINE_AA)
+
+    top_row = np.hstack((left_tile, right_tile))
+
+    # Spacious bottom status bar with clear, readable parameter values
+    bar_h = 74
+    bar = np.full((bar_h, BEV_W * 2, 3), (28, 28, 32), dtype=np.uint8)
+    line1 = (
+        f"Top Y: {uy:.2f} ({int(round(uy * 100))}%)   |   "
+        f"Bot Y: {ay:.2f} ({int(round(ay * 100))}%)   |   "
+        f"Top X Margin: {ux:.2f} ({int(round(ux * 100))}%)   |   "
+        f"Bot X Margin: {ax:.2f} ({int(round(ax * 100))}%)"
+    )
+    line2 = (
+        "Controls:  [Q / ESC / Enter / Close X / Ctrl+C] Exit & print values   |   "
+        "[S] Print current values now"
+    )
+    cv2.putText(bar, line1, (16, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.65,
+                (120, 255, 160), 2, cv2.LINE_AA)
+    cv2.putText(bar, line2, (16, 58), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                (210, 210, 220), 1, cv2.LINE_AA)
+
+    return np.vstack((top_row, bar))
+
+
+def main():
+    default_img = Path(__file__).resolve().parent / "kalibrasyon.png"
+    ap = argparse.ArgumentParser(description="Interactive IPM trapezoid calibration tool")
+    ap.add_argument("--image", default=str(default_img), help="Path to camera frame image")
+    args = ap.parse_args()
+
+    img = cv2.imread(args.image)
+    if img is None:
+        raise FileNotFoundError(f"Could not load calibration image: {args.image}")
+
+    cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
+    cv2.resizeWindow(WIN, 1280, 620)
+
+    # Clear, concise labels on the wide unified window so nothing is cramped
+    cv2.createTrackbar("Top Y (%)", WIN, 25, 100, _noop)
+    cv2.createTrackbar("Bot Y (%)", WIN, 58, 100, _noop)
+    cv2.createTrackbar("Top X (%)", WIN, 30, 49, _noop)
+    cv2.createTrackbar("Bot X (%)", WIN, 0, 49, _noop)
+
+    print("IPM Calibration penceresi acildi.")
+    print("Cikmak ve degerleri yazdirmak icin 'q', 'ESC', 'Enter', pencereyi kapatma veya Ctrl+C kullanin.")
+
+    uy, ay, ux, ax = 0.25, 0.58, 0.30, 0.00
     try:
-        M = cv2.getPerspectiveTransform(src, dst)
-        bev = cv2.warpPerspective(img, M, (640, 360), flags=cv2.INTER_LINEAR)
-    except:
-        bev = np.zeros((360, 640, 3), dtype=np.uint8)
+        while True:
+            if cv2.getWindowProperty(WIN, cv2.WND_PROP_VISIBLE) < 1:
+                break
 
-    # Yamuğu orijinal görüntünün kopyası üzerine çiz
-    onizleme = img.copy()
-    cv2.polylines(onizleme, [src.astype(np.int32)], True, (0, 255, 0), 2)
+            uy = cv2.getTrackbarPos("Top Y (%)", WIN) / 100.0
+            ay = cv2.getTrackbarPos("Bot Y (%)", WIN) / 100.0
+            ux = cv2.getTrackbarPos("Top X (%)", WIN) / 100.0
+            ax = cv2.getTrackbarPos("Bot X (%)", WIN) / 100.0
 
-    # Pencereleri göster
-    cv2.imshow('Orijinal Kamera (Yesil Yamuk)', onizleme)
-    cv2.imshow('Kusbakisi Sonu', bev)
+            canvas = build_canvas(img, ux, uy, ax, ay)
+            cv2.imshow(WIN, canvas)
 
-    # Çıkış kontrolü
-    key = cv2.waitKey(30) & 0xFF
-    if key == 27 or key == ord('q'):
-        print("\n--- EN İYİ DEĞERLER BULUNDU ---")
-        print("cv_pipeline.py içindeki _ipm_matrix fonksiyonunu şu şekilde güncelle:")
-        print(f"src = np.float32([")
-        print(f"    [{ax:.2f} * w, {ay:.2f} * h], [{1.0-ax:.2f} * w, {ay:.2f} * h],")
-        print(f"    [{1.0-ux:.2f} * w, {uy:.2f} * h], [{ux:.2f} * w, {uy:.2f} * h],")
-        print(f"])")
-        break
+            key = cv2.waitKey(30) & 0xFF
+            if key in (27, ord("q"), ord("Q"), 13, 10):
+                break
+            if key in (ord("s"), ord("S")):
+                print(format_ipm_snippet(ux, uy, ax, ay), flush=True)
+    except KeyboardInterrupt:
+        print("\nCtrl+C algilandi, mevcut degerler yazdiriliyor...")
+    finally:
+        cv2.destroyAllWindows()
+        print(format_ipm_snippet(ux, uy, ax, ay), flush=True)
 
-cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()
