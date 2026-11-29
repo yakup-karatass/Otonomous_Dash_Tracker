@@ -44,10 +44,12 @@ def ipm_transform(frame):
 
 @lru_cache(maxsize=4)
 def _ipm_matrix(h, w):
-    # Sırasıyla: Sol Alt, Sağ Alt, Sağ Üst, Sol Üst
+    # This camera's road occupies the lower portion of the image. Keep the
+    # source polygon below the horizon so bright sky cannot masquerade as lane.
+    # Order: lower-left, lower-right, upper-right, upper-left.
     src = np.float32([
-        [0.09 * w, 0.24 * h], [0.91 * w, 0.24 * h],
-        [0.62 * w, 0.15 * h], [0.38 * w, 0.15 * h],
+        [0.00 * w, 0.58 * h], [1.00 * w, 0.58 * h],
+        [0.70 * w, 0.25 * h], [0.30 * w, 0.25 * h],
     ])
     dst = np.float32([[160, BEV_H], [480, BEV_H], [480, 0], [160, 0]])
     return cv2.getPerspectiveTransform(src, dst)
@@ -278,7 +280,8 @@ def _pick_ego_peak(hist, prefer_high_x, min_peak=12, rel_thresh=0.25):
     return best_x, int(hist[best_x])
 
 
-def lane_extraction(img, cond="day", classifier=None):
+def lane_extraction(img, cond="day", road_support=None,
+                    expected_lane_width_px=None, classifier=None):
     """Extract lane boundary pixels and temporally classified marking type.
 
     Uses a multi-scale horizontal ridge detector (brighter than both left and
@@ -319,6 +322,8 @@ def lane_extraction(img, cond="day", classifier=None):
     ridge_thresh = 18 if cond == "night" else 25
     v_floor = 25 if cond == "night" else 65
     raw_mask = (ridge >= ridge_thresh) & (v_ch >= v_floor) & color_ok & valid_eroded
+    if road_support is not None:
+        raw_mask &= road_support
     raw_mask[:top_cut] = False
 
     # Light morphological opening to remove isolated 1-2 px noise speckles
@@ -326,15 +331,34 @@ def lane_extraction(img, cond="day", classifier=None):
         raw_mask.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 2), np.uint8)
     ) > 0
 
-    # 3. Sliding-window pixel association (prefer innermost strong ego-lane peak)
+    # 3. Sliding-window pixel association (prefer ego-lane dividers)
     mid = W // 2
     hist = mask[H // 3:].sum(axis=0)
-    hist_l = hist[:mid] if hist[:mid].max() > 0 else mask.sum(axis=0)[:mid]
-    hist_r = hist[mid:] if hist[mid:].max() > 0 else mask.sum(axis=0)[mid:]
-
-    xl, pl = _pick_ego_peak(hist_l, prefer_high_x=True)
-    xr_rel, pr = _pick_ego_peak(hist_r, prefer_high_x=False)
-    xr = xr_rel + mid
+    full_hist = mask.sum(axis=0)
+    if expected_lane_width_px is not None:
+        half_width = expected_lane_width_px / 2
+        # Prefer the two markings that bound the vehicle's lane. This keeps
+        # continuous road edges from winning over the dashed lane dividers.
+        left_range = (max(0, int(mid - half_width - expected_lane_width_px * 0.3)),
+                      min(mid, int(mid - half_width + expected_lane_width_px * 0.3)))
+        right_range = (max(mid, int(mid + half_width - expected_lane_width_px * 0.3)),
+                       min(W, int(mid + half_width + expected_lane_width_px * 0.3)))
+        left_hist = hist[left_range[0]:left_range[1]]
+        if left_hist.size and left_hist.max() == 0:
+            left_hist = full_hist[left_range[0]:left_range[1]]
+        right_hist = hist[right_range[0]:right_range[1]]
+        if right_hist.size and right_hist.max() == 0:
+            right_hist = full_hist[right_range[0]:right_range[1]]
+        xl = (int(np.argmax(left_hist)) + left_range[0]) if left_hist.size else mid // 2
+        pl = int(left_hist.max()) if left_hist.size else 0
+        xr = (int(np.argmax(right_hist)) + right_range[0]) if right_hist.size else (mid + W) // 2
+        pr = int(right_hist.max()) if right_hist.size else 0
+    else:
+        hist_l = hist[:mid] if hist[:mid].max() > 0 else full_hist[:mid]
+        hist_r = hist[mid:] if hist[mid:].max() > 0 else full_hist[mid:]
+        xl, pl = _pick_ego_peak(hist_l, prefer_high_x=True)
+        xr_rel, pr = _pick_ego_peak(hist_r, prefer_high_x=False)
+        xr = xr_rel + mid
     if pl == 0:
         xl = round(0.25 * W)
     if pr == 0:
@@ -368,6 +392,95 @@ def lane_extraction(img, cond="day", classifier=None):
     return lx, ly, rx, ry, lane_type, mask
 
 
+def road_surface_support(bev_rgb, valid_region=None, max_gray=180, margin=13):
+    """Keep paint candidates adjacent to asphalt; reject uniform bright sky."""
+    gray = cv2.cvtColor(bev_rgb, cv2.COLOR_RGB2GRAY)
+    # Warp padding is black; do not let it seed the dilation that expands
+    # asphalt support onto bright sky or background pixels.
+    support = (gray > 20) & (gray < max_gray)
+    if valid_region is not None:
+        interior = cv2.erode(
+            valid_region.astype(np.uint8),
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0
+        support &= interior
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (margin, margin))
+    return cv2.dilate(support.astype(np.uint8), kernel) > 0
+
+
+def has_trackable_markings(lx, ly, rx, ry, min_points=30, min_y_span=40):
+    """True when at least one detected marking has enough spatial support."""
+    for x, y in ((lx, ly), (rx, ry)):
+        if len(x) >= min_points and len(y) >= min_points:
+            if int(np.max(y) - np.min(y)) >= min_y_span:
+                return True
+    return False
+
+
+def has_trackable_lane_pair(lx, ly, rx, ry, expected_width_px=320,
+                            min_points=30, min_y_span=40):
+    """Require both fitted lane boundaries before using BEV pixels as proof."""
+    if min(len(lx), len(rx)) < min_points:
+        return False
+    if min(int(np.max(ly) - np.min(ly)),
+           int(np.max(ry) - np.min(ry))) < min_y_span:
+        return False
+    left = _fit_lane(lx, ly)
+    right = _fit_lane(rx, ry)
+    if left is None or right is None:
+        return False
+    width = float(np.polyval(right, BEV_H) - np.polyval(left, BEV_H))
+    return 0.5 * expected_width_px <= width <= 1.6 * expected_width_px
+
+
+def has_trackable_marking_pixels(mask, min_points=60, min_y_span=40):
+    """Recognize any supported lane paint, including outer solid borders."""
+    yy, xx = np.nonzero(mask)
+    if len(xx) < min_points or int(np.max(yy) - np.min(yy)) < min_y_span:
+        return False
+    counts = np.bincount(xx, minlength=mask.shape[1])
+    return bool(np.any(counts >= 20) or np.count_nonzero(counts >= 2) >= 6)
+
+
+def camera_marking_evidence(frame_rgb):
+    """Detect road paint in the source image, including outer solid borders."""
+    gray = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2GRAY)
+    hsv = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2HSV)
+    white = cv2.inRange(hsv, (0, 0, 160), (179, 63, 255)) > 0
+    on_asphalt = cv2.dilate(
+        (gray < 180).astype(np.uint8),
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) > 0
+    candidate = white & on_asphalt
+    candidate[: round(0.18 * candidate.shape[0])] = False
+    return has_trackable_marking_pixels(candidate, min_points=40, min_y_span=30)
+
+
+class MarkingStopGate:
+    """Debounce short marking gaps, then stop until markings return."""
+
+    def __init__(self, loss_timeout=0.45, reacquire_frames=3):
+        self.loss_timeout = float(loss_timeout)
+        self.reacquire_frames = int(reacquire_frames)
+        self.stopped = True
+        self.loss_started = None
+        self.visible_frames = 0
+
+    def update(self, visible, now):
+        if visible:
+            self.loss_started = None
+            if self.stopped:
+                self.visible_frames += 1
+                if self.visible_frames >= self.reacquire_frames:
+                    self.stopped = False
+        else:
+            self.visible_frames = 0
+            if not self.stopped:
+                if self.loss_started is None:
+                    self.loss_started = now
+                elif now - self.loss_started >= self.loss_timeout:
+                    self.stopped = True
+        return self.stopped
+
+
 # ==========================================================================
 # 4. Polynomial fit + PID + cruise control
 # ==========================================================================
@@ -390,9 +503,12 @@ class LaneController:
     N_MEM = 5
 
     def __init__(self, Kp=0.70, Ki=0.02, Kd=0.20, k_heading=0.5,
-                 tau_err=0.10, tau_thr=0.3, thr_slew=1.5):
+                 tau_err=0.10, tau_thr=0.3, thr_slew=1.5,
+                 lane_width_m=3.7, lateral_scale_m_per_px=None):
         self.Kp, self.Ki, self.Kd, self.kh = Kp, Ki, Kd, k_heading
         self.tauE, self.tauT, self.thrSlew = tau_err, tau_thr, thr_slew
+        self.lane_width_m = float(lane_width_m)
+        self.lateral_scale_m_per_px = lateral_scale_m_per_px
         self.reset()
 
     def reset(self):
@@ -407,8 +523,9 @@ class LaneController:
         vTgt = target_speed
         dt = max(dt, 1e-3)
         ym = (30 / 720) * (720 / H)
-        xm = (3.7 / 700) * (1280 / W)
-        lane_w_px = 3.7 / xm
+        xm = (self.lateral_scale_m_per_px if self.lateral_scale_m_per_px is not None
+              else (3.7 / 700) * (1280 / W))
+        lane_w_px = self.lane_width_m / xm
 
         cL = _fit_lane(lx, ly)
         cR = _fit_lane(rx, ry)
@@ -617,30 +734,49 @@ def hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem):
 # ==========================================================================
 class LanePipeline:
     def __init__(self, show_debug=False):
-        self.ctrl = LaneController()
+        # The calibrated 8 m center-lane span maps to 320 px in this Gazebo IPM.
+        self.gazebo_lane_width_px = BEV_W / 2
+        self.ctrl = LaneController(
+            lane_width_m=8.0,
+            lateral_scale_m_per_px=8.0 / self.gazebo_lane_width_px)
         self.classifier = MarkingClassifier()
         self.show_debug = show_debug
+        self.last_markings_visible = False
         self.last_lane_type = "Unknown"
         self.last_mask = None
         self.last_hud = None
+        self.debug_mosaic = None
 
     def reset(self):
         self.ctrl.reset()
         self.classifier.reset()
+        self.last_markings_visible = False
         self.last_lane_type = "Unknown"
         self.last_mask = None
         self.last_hud = None
+        self.debug_mosaic = None
 
     def process(self, frame_rgb, speed, dt):
         """Returns (steer, throttle, radius, offset, condition, loop_ms, target_speed)."""
         t0 = time.perf_counter()
         bev, M = ipm_transform(frame_rgb)
+        valid_region = cv2.warpPerspective(
+            np.full(frame_rgb.shape[:2], 255, dtype=np.uint8), M,
+            (BEV_W, BEV_H), flags=cv2.INTER_NEAREST) > 0
+        road_support = road_surface_support(bev, valid_region)
         enh, cond = low_level_enhance(bev)
 
         lx, ly, rx, ry, lane_type, mask = lane_extraction(
-            enh, cond=cond, classifier=self.classifier)
+            enh, cond=cond, road_support=road_support,
+            expected_lane_width_px=self.gazebo_lane_width_px,
+            classifier=self.classifier)
         self.last_lane_type = lane_type
         self.last_mask = mask
+        self.last_markings_visible = (
+            has_trackable_lane_pair(
+                lx, ly, rx, ry, expected_width_px=self.gazebo_lane_width_px)
+            or camera_marking_evidence(frame_rgb)
+        )
 
         steer, thr, radius, offset, info = self.ctrl.update(
             lx, ly, rx, ry, dt, bev.shape[:2], speed=speed, target_speed=20.0)
@@ -650,7 +786,35 @@ class LanePipeline:
                          offset=offset, lane_type=lane_type, mask=mask)
             vis = hud_overlay(frame_rgb, M, lx, ly, rx, ry, telem)
             self.last_hud = vis
-            cv2.imshow("lane debug", cv2.cvtColor(vis, cv2.COLOR_RGB2BGR))
+
+            final = enh.copy()
+            tint = np.zeros_like(final)
+            tint[mask] = (30, 180, 30)
+            final = cv2.addWeighted(final, 0.72, tint, 0.28, 0)
+            final[ly, lx] = (255, 40, 40)
+            final[ry, rx] = (40, 80, 255)
+            status = "MARKINGS: TRACK" if self.last_markings_visible else "NO MARKINGS: STOP"
+            color = (20, 220, 20) if self.last_markings_visible else (255, 40, 40)
+
+            def panel(image, label, panel_size=(480, 270)):
+                bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+                tile = cv2.resize(bgr, panel_size, interpolation=cv2.INTER_AREA)
+                cv2.rectangle(tile, (0, 0), (panel_size[0], 25), (0, 0, 0), -1)
+                cv2.putText(tile, label, (8, 18), cv2.FONT_HERSHEY_SIMPLEX,
+                            0.55, (255, 255, 255), 1, cv2.LINE_AA)
+                return tile
+
+            source_panel = panel(vis, "1. Camera + HUD")
+            ipm_panel = panel(bev, "2. Bird's-eye view")
+            enhanced_panel = panel(enh, "3. Enhanced image")
+            final_panel = panel(final, f"4. Segmentation | {status}")
+            cv2.putText(final_panel, f"Type: {lane_type}  Steer: {steer:+.2f}  Speed target: {info['target_speed']:.1f}",
+                        (8, 262), cv2.FONT_HERSHEY_SIMPLEX, 0.42, color, 1, cv2.LINE_AA)
+            self.debug_mosaic = np.vstack((
+                np.hstack((source_panel, ipm_panel)),
+                np.hstack((enhanced_panel, final_panel)),
+            ))
+            cv2.imshow("Road processing stages", self.debug_mosaic)
             cv2.waitKey(1)
         ms = (time.perf_counter() - t0) * 1000
         return steer, thr, radius, offset, cond, ms, info["target_speed"]

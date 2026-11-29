@@ -1,0 +1,100 @@
+# Yakup's Project Session Log
+
+**Owner:** Yakup  
+**Branch:** `yakup`  
+**Last updated:** 1 November 2026
+
+This log records the work Yakup completed on the Autonomous Dash Tracker and
+what remains for Mehmet. It is a running project history, not a safety or
+durability certification.
+
+## Work completed by Yakup
+
+### Project direction and development environment
+
+- Moved the project away from MATLAB and into a Python/OpenCV image-processing
+  pipeline connected to ROS 2 and Gazebo Sim.
+- Set up the ROS 2 Jazzy, Gazebo Harmonic, `colcon`, and Docker workflow used to
+  build and run the simulation on the desktop.
+- Connected Gazebo camera images to ROS through `ros_gz_image`, and connected
+  velocity commands and odometry through `ros_gz_bridge`.
+- Fixed the camera subscription QoS/transport integration so the ROS node
+  receives the Gazebo sensor stream.
+- Documented project setup, the technology stack, commands, validation results,
+  and Yakup/Mehmet responsibilities in the README and handover files.
+
+### Vehicle and road simulation
+
+- Reworked the vehicle into a four-wheel Ackermann-steered model and corrected
+  the wheel joint axes so the tires roll and front wheels steer in the vehicle
+  plane.
+- Built a 100 m by 24 m asphalt road with three equal 8 m sections, exactly two
+  dashed divider paths, and two continuous outer border lines.
+- Extended the last paired dash segments near the road end so the camera can
+  observe lane markings farther along the course.
+- Kept the existing `/camera/image`, `/cmd_vel`, and `/vehicle/odometry`
+  project interfaces.
+
+### Image processing and vehicle behavior
+
+- Integrated the camera, bird's-eye view (BEV), enhanced image, and final mask
+  into a four-panel debug window that shows marking status.
+- Made a preliminary IPM trapezoid adjustment for the current camera and road.
+  This is a scene-specific integration calibration; Mehmet still owns final
+  IPM calibration and broader validation.
+- Added road-surface support and valid-region handling to reject sky and black
+  warp padding that could otherwise look like lane boundaries.
+- Configured lane search around the two dashed center-lane boundaries and
+  calibrated controller measurements for the simulation's 8 m lane width.
+- Reduced lane-following defaults to 0.5 m/s and a 0.05 steering gain, and
+  scaled Ackermann yaw rate with forward speed to limit steering overshoot.
+- Added a marking stop gate: sustained loss of supported markings commands zero
+  velocity after 0.45 seconds; three consecutive visible frames are required
+  before movement resumes. A camera-frame watchdog also commands zero speed if
+  image messages stop.
+
+## Verification recorded
+
+- The Python regression suite passed **12 tests** covering enhancement,
+  controller behavior, lane-pair selection, paint evidence, stop/reacquisition,
+  and warp-padding rejection.
+- Gazebo reported the road SDF as valid.
+- A 15-second ROS probe on the normal-start desktop run passed and measured
+  **24.73 camera FPS**, **24.73 `/cmd_vel` messages per second**, and
+  **23.93 odometry messages per second** at 320x180 camera resolution.
+- In a controlled 1 m lateral-offset run, the car returned to within about
+  **0.11 m** of lane center over 30 seconds, then held within about **0.02 m**
+  for another 12 seconds. Peak yaw command was 0.03 rad/s.
+- In a near-end run at 0.5 m/s, the camera lost supported markings at about
+  **x = 43.27 m**. The vehicle commanded zero speed and remained stopped for a
+  further 8 seconds. A separate blank-background check beyond the road also
+  produced zero-speed commands.
+- The desktop run uses software rendering. These checks do not establish
+  long-term durability or real-vehicle safety.
+
+## Mehmet's remaining responsibilities
+
+1. Calibrate and document the final IPM source points against actual Gazebo
+   camera frames; verify the road region, both lane boundaries, horizon, and
+   invalid borders across supported resolutions and camera poses.
+2. Validate and improve lane segmentation through dash gaps, distance, and
+   perspective changes while preserving the current function contract or
+   coordinating interface changes.
+3. Implement and test stable solid-versus-dashed classification under glare,
+   low light, fog, and partial occlusion. The current marking-type heuristic
+   is provisional.
+4. Review the existing processing window and improve mask/boundary overlays or
+   confidence/status display where needed.
+5. Keep overtaking policy separate from lane following. A dashed label alone
+   must never authorize an overtaking maneuver.
+
+See [Mehmet_Handover.md](Mehmet_Handover.md) for the detailed task list and
+acceptance checks. The project overview and setup are in [README.md](README.md).
+
+## Latest handoff state
+
+Yakup's road geometry, vehicle integration, controller safeguards, debug view,
+and preliminary IPM adjustment are implemented on `yakup`. The final IPM and
+marking-segmentation work is handed to Mehmet for calibration and validation.
+The desktop Gazebo simulation was stopped after the live demonstration at
+Yakup's request.
