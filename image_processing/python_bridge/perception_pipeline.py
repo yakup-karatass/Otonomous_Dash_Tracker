@@ -39,17 +39,15 @@ class PerceptionPipeline:
             vote_window=vote_window,
         )
         self.obstacle_perception = ObstaclePerception(ym_per_pix=self.calibration.ym_per_pix)
-        self._last_clean_lane = None
+        self._prev_crosswalk_band = None
 
     def reset(self):
         """Reset all stateful filters, tracking history, and voting buffers."""
         self.lane_perception.reset()
-        self._last_clean_lane = None
+        self._prev_crosswalk_band = None
 
     def set_current_lane(self, lane_name):
         """Inform perception of active ego lane ('RIGHT' or 'LEFT')."""
-        if lane_name in ("RIGHT", "LEFT") and lane_name != self.lane_perception.current_lane:
-            self._last_clean_lane = None
         self.lane_perception.set_current_lane(lane_name)
 
     def process(self, preprocessed_frame, valid_mask=None, current_lane=None):
@@ -86,31 +84,32 @@ class PerceptionPipeline:
         if not isinstance(bev_enhanced, np.ndarray) or bev_enhanced.ndim != 3:
             raise ValueError("bev_enhanced must be a 3-channel BGR numpy ndarray")
 
-        if current_lane is not None and current_lane != self.lane_perception.current_lane:
-            self._last_clean_lane = None
+        # Mask only the detected zebra crosswalk row band from lane fitting so
+        # closed-loop tracking continues smoothly on unoccluded road rows below it.
+        H, W = bev_enhanced.shape[:2]
+        lane_valid = valid_mask
+        if self._prev_crosswalk_band is not None:
+            y_lo, y_hi = self._prev_crosswalk_band
+            if (H - y_hi) >= 70:
+                if lane_valid is None:
+                    lane_valid = np.full((H, W), 255, dtype=np.uint8)
+                else:
+                    lane_valid = lane_valid.copy()
+                lane_valid[y_lo:y_hi, :] = 0
 
         lane_res = self.lane_perception.process(
-            bev_enhanced, valid_mask=valid_mask, current_lane=current_lane
+            bev_enhanced, valid_mask=lane_valid, current_lane=current_lane
         )
         obs_res = self.obstacle_perception.process(
             bev_enhanced, left_poly=lane_res.left_poly, right_poly=lane_res.right_poly
         )
 
-        left_poly = lane_res.left_poly
-        right_poly = lane_res.right_poly
-        offset_m = lane_res.lane_center_offset_m
-        radius_m = lane_res.curvature_radius_m
-
-        if obs_res.crosswalk_detected and self._last_clean_lane is not None:
-            # Hold the clean pre-crosswalk lane geometry so zebra stripes cannot
-            # bend the reported polynomials or veer the HUD path off the road.
-            left_poly, right_poly, offset_m, radius_m = self._last_clean_lane
-            self.lane_perception.prev_left = np.asarray(left_poly, dtype=np.float64)
-            self.lane_perception.prev_right = np.asarray(right_poly, dtype=np.float64)
-            self.lane_perception.kf_left.x = np.asarray(left_poly, dtype=np.float64)
-            self.lane_perception.kf_right.x = np.asarray(right_poly, dtype=np.float64)
-        elif left_poly is not None and right_poly is not None and lane_res.tracking_mode != "lost":
-            self._last_clean_lane = (list(left_poly), list(right_poly), offset_m, radius_m)
+        cw_bbox = obs_res.debug_overlays.get("crosswalk_bbox")
+        if obs_res.crosswalk_detected and cw_bbox is not None and len(cw_bbox) == 4:
+            by, bh = int(cw_bbox[1]), int(cw_bbox[3])
+            self._prev_crosswalk_band = (max(0, by - 6), min(H, by + bh + 6))
+        else:
+            self._prev_crosswalk_band = None
 
         latency_ms = (time.perf_counter() - t0) * 1000.0
 
@@ -125,10 +124,10 @@ class PerceptionPipeline:
         })
 
         return {
-            "left_poly": left_poly,
-            "right_poly": right_poly,
-            "lane_center_offset_m": offset_m,
-            "curvature_radius_m": radius_m,
+            "left_poly": lane_res.left_poly,
+            "right_poly": lane_res.right_poly,
+            "lane_center_offset_m": lane_res.lane_center_offset_m,
+            "curvature_radius_m": lane_res.curvature_radius_m,
             "divider_type": lane_res.divider_type,
             "current_lane": lane_res.current_lane,
             "lead_vehicle_detected": obs_res.lead_vehicle_detected,

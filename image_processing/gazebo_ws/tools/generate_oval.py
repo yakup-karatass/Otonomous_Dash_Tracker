@@ -42,15 +42,34 @@ def make():
     tree = ET.parse(ROOT / 'oval_world.sdf')
     world = tree.getroot().find('world')
     world.set('name', 'oval_course')
+    # Optimize physics & software-GL rendering so Gazebo runs near RTF=1.0
+    # (prevents vehicle from appearing slow in wall-clock time despite high sim speed).
+    physics = world.find('physics')
+    if physics is not None:
+        if physics.find('max_step_size') is not None:
+            physics.find('max_step_size').text = '0.004'
+        if physics.find('real_time_update_rate') is not None:
+            physics.find('real_time_update_rate').text = '250'
+        if physics.find('real_time_factor') is not None:
+            physics.find('real_time_factor').text = '1.0'
+    sun = world.find("light[@name='sun']")
+    if sun is not None and sun.find('cast_shadows') is not None:
+        sun.find('cast_shadows').text = 'false'
     for name in ('surrounding_ground', 'oval_road', 'slow_vehicle', 'construction_cone'):
         world.remove(world.find(f"model[@name='{name}']"))
     car = world.find("model[@name='dashbot']")
     car.find('pose').text = '-38 -26 0 0 0 0'
-    # Ensure ego camera uses upgraded 640x360 resolution matching closed_course_wide.json
-    cam_img = car.find(".//sensor[@name='camera']/camera/image")
-    if cam_img is not None:
-        cam_img.find('width').text = '640'
-        cam_img.find('height').text = '360'
+    # Keep 640x360 resolution at 15 Hz without frustum visualization to keep RTF high under software GL
+    cam_sensor = car.find(".//sensor[@name='camera']")
+    if cam_sensor is not None:
+        if cam_sensor.find('update_rate') is not None:
+            cam_sensor.find('update_rate').text = '15'
+        if cam_sensor.find('visualize') is not None:
+            cam_sensor.find('visualize').text = 'false'
+        cam_img = cam_sensor.find('camera/image')
+        if cam_img is not None:
+            cam_img.find('width').text = '640'
+            cam_img.find('height').text = '360'
     ground = ET.SubElement(world, 'model', name='surrounding_ground')
     ET.SubElement(ground, 'static').text = 'true'
     glink = ET.SubElement(ground, 'link', name='ground')
