@@ -4,8 +4,9 @@
 
 The project uses **Gazebo Sim Harmonic 8.11 / Ogre2**, not Gazebo Classic. The
 vehicle is the Ackermann `dashbot` in `src/dash_lane_tracker/worlds/oval_world.sdf`.
-The latest merged Mehmet baseline is `ee99bfd`, including its 640x360 windshield
-camera, updated calibration, HUD, perception fixes and presentation speeds.
+The latest merged Mehmet baseline is `64be15b`, including its 640x360 windshield
+camera, 15 Hz sensor, 250 Hz physics, updated crosswalk tracking and presentation
+speeds. The Qt weather GUI is retained when resolving the OpenCV layout conflict.
 `start.sh` and `oval.launch.py` remain the only normal startup path.
 
 The original HUD used OpenCV HighGUI. The numerical HUD renderer and vision
@@ -27,7 +28,9 @@ Subsequent starts use `./start.sh`. Default speeds follow Mehmet's latest launch
 ./start.sh -- cruise_speed_mps:=1.5 slow_speed_mps:=.675
 ```
 
-The left window contains the existing camera/BEV/enhancement HUD and:
+The left window contains the camera HUD, with Raw BEV and Enhanced BEV stacked
+on the right and the status card above them. The left-turn road view stays clear.
+Its buttons are:
 
 - **Sisli · Foggy**: pause physics, enable global fog, keep paused.
 - **Akşam · Night**: pause physics, clear fog, dim daylight/ambient/background,
@@ -35,7 +38,8 @@ The left window contains the existing camera/BEV/enhancement HUD and:
 - **Reset weather**: pause and restore daytime lighting, fog off, headlights off.
   It does not reset the car, clock, or FSM.
 - **Pause / Resume**: query the actual pause state and toggle it. The existing
-  Gazebo play/pause control also remains usable.
+  Gazebo play/pause control also remains usable. The Qt worker waits for the
+  actual simulation pause state before completing a pause/resume action.
 
 Clicking the currently active Foggy or Night button restores daytime and leaves
 the world paused. The two modes are exclusive. Mode changes do not issue a world
@@ -83,6 +87,12 @@ The two warm spotlights are attached to `base_link` ahead of the bumper, with a
 50 m attenuation range. Their intensity is 8 at night and 0 in Day/Foggy. Day
 restores the original scene ambient/background and sun intensity captured by
 each renderer. Fog is zero in both Day and Night.
+
+Latest merge validation also exposed first-frame zebra contamination and loss
+of single-boundary identity during turns. Crosswalk paint is now excluded before
+fitting the current frame; a lone tracked boundary retains its previous identity.
+The closed-loop crosswalk approach and native late-run captures are checked in
+`reports/MEHMET_MERGE_VERIFICATION.md` at the repository root.
 
 The first real night test found that a headlight pool could resemble a vehicle.
 The bumper check now requires straight-edge evidence while allowing tilted
@@ -154,10 +164,11 @@ Qt's native widget/QuickWindow capture. Diagnostic HUD captures are disabled by
 default and only enabled with `DASH_GUI_CAPTURE=1`.
 
 The full-scenario monitor switches to Foggy in `FINAL_APPROACH` after cone
-avoidance, then to Night on the final curve, resuming after each held-pose check:
+avoidance, then to Night on the final curve, resuming after each held-pose check. It also rejects departure beyond the known
+oval road and can save native camera images through the final curve:
 
 ```bash
-python3 /workspace/image_processing/gazebo_ws/tools/check_weather_scenario.py --output /tmp/weather-scenario.json
+python3 /workspace/image_processing/gazebo_ws/tools/check_weather_scenario.py --capture-approach --output /tmp/weather-scenario.json
 ```
 
 Run the ordinary Python regressions and `tools/check_scenario_callback.py` too.

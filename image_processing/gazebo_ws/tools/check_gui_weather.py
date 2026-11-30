@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise real X11 Qt buttons and check both renderers and window bounds."""
+import argparse
 import ctypes as c
 import ctypes.util
 import json
@@ -24,7 +25,9 @@ class Event(c.Union):
 
 
 def main():
-    output=Path('/workspace/reports/weather_gui');output.mkdir(parents=True,exist_ok=True)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',default='/workspace/reports/weather_gui')
+    output=Path(parser.parse_args().output);output.mkdir(parents=True,exist_ok=True)
     x=c.CDLL(ctypes.util.find_library('X11'))
     x.XOpenDisplay.restype=c.c_void_p
     x.XDefaultRootWindow.argtypes=[c.c_void_p];x.XDefaultRootWindow.restype=c.c_ulong
@@ -56,7 +59,12 @@ def main():
             time.sleep(.1)
         raise AssertionError('Qt did not complete '+name)
     def check(mode,paused):
-        status=environment_status();assert status['mode']==mode and status['paused']==paused,status
+        deadline=time.monotonic()+5
+        status=environment_status()
+        while (status['mode']!=mode or status['paused']!=paused) and time.monotonic()<deadline:
+            time.sleep(.05)
+            status=environment_status()
+        assert status['mode']==mode and status['paused']==paused,status
         deadline=time.monotonic()+5
         while time.monotonic()<deadline:
             gui=gui_status()

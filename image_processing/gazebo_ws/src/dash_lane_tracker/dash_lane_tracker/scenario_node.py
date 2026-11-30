@@ -156,7 +156,8 @@ class ScenarioNode(Node):
             if state['left_poly'] is not None and state['right_poly'] is not None:
                 self.metrics.record(state['lane_center_offset_m'],latency)
             self.status.publish(String(data=json.dumps({'state':command.state,'reason':command.reason,
-                'finished':command.finished,'divider_type':state['divider_type'], 'offset_m':state['lane_center_offset_m'], 'left_poly':state['left_poly'], 'right_poly':state['right_poly'], 'tracking':state['debug_overlays']['tracking_mode']})))
+                'finished':command.finished, 'crosswalk_detected':state['crosswalk_detected'],
+                'crosswalk_dist_m':state['crosswalk_dist_m'], 'path_curvature':state.get('path_curvature'), 'divider_type':state['divider_type'], 'offset_m':state['lane_center_offset_m'], 'left_poly':state['left_poly'], 'right_poly':state['right_poly'], 'tracking':state['debug_overlays']['tracking_mode']})))
             if self.get_parameter('show_debug').value:
                 hud=render_hud(frame,processed,state,command,self.preprocessor.M_inv,self.speed,1/dt)
                 self.last_visual_state=state

@@ -1,0 +1,1 @@
+PASS: regeneration preserves complete vehicle/camera/headlights and world plugins, retains 250Hz physics/15Hz camera, and is semantically idempotent.

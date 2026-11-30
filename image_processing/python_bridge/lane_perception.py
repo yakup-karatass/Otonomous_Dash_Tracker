@@ -570,8 +570,20 @@ class LanePerception:
                     lx, ly, rx, ry = lx_p, ly_p, rx_p, ry_p
                     cL, cR = cL_p, cR_p
                     tracking_mode = "poly"
+            elif len(lx_p) >= self.min_track_pixels or len(rx_p) >= self.min_track_pixels:
+                # Keep the observed boundary's temporal identity when the other
+                # is occluded. Restarting sliding windows around image center
+                # can relabel the outer border as the divider during a turn.
+                if len(lx_p) >= self.min_track_pixels:
+                    cL = fit_poly(lx_p, ly_p)
+                    lx, ly = lx_p, ly_p
+                else:
+                    cR = fit_poly(rx_p, ry_p)
+                    rx, ry = rx_p, ry_p
+                if cL is not None or cR is not None:
+                    tracking_mode = "single_fallback"
 
-        if tracking_mode != "poly":
+        if tracking_mode == "sliding_window":
             lx, ly, rx, ry = _sliding_window_search(mask, cal.lane_width_px)
             cL = fit_poly(lx, ly)
             cR = fit_poly(rx, ry)

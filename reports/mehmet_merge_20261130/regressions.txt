@@ -1,0 +1,9 @@
+..................................                                       [100%]
+34 passed in 2.90s
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+OK
+ROS callback and duplicate-timestamp state preservation passed, speed 0.49999999999999994
+3/3 pending-service shutdown checks passed

@@ -1,0 +1,2 @@
+Valid.
+{"camera_fps": 5.44, "camera_frames": 44, "camera_widths": [640], "cmd_vel_hz": 5.44, "cmd_vel_messages": 44, "duration_s": 8.095, "odometry_hz": 11.24, "odometry_messages": 91, "passed": true}

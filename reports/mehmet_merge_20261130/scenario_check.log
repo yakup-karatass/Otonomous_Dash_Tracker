@@ -1,0 +1,10 @@
+FOLLOW_SLOW_VEHICLE
+LANE_KEEP_SOLID
+FOLLOW_SLOW_VEHICLE
+OVERTAKE_LANE_CHANGE
+CRUISE_ADJACENT_LANE
+AVOID_CONE_LANE_CHANGE
+FINAL_APPROACH
+STOP_AT_CROSSWALK
+STOP_AT_CROSSWALK
+{"completed": true, "weather_changes": 2, "output": "/workspace/reports/mehmet_merge_20261130/full_run/scenario_check.json"}

@@ -1,0 +1,55 @@
+{
+  "hud_layout": {
+    "window": [
+      0,
+      0,
+      960,
+      1080
+    ],
+    "screen": [
+      0,
+      0,
+      1920,
+      1080
+    ],
+    "window_id": 16777222,
+    "buttons": {
+      "fog": [
+        11,
+        1015,
+        230,
+        33
+      ],
+      "night": [
+        247,
+        1015,
+        230,
+        33
+      ],
+      "day": [
+        483,
+        1015,
+        230,
+        33
+      ],
+      "play": [
+        719,
+        1015,
+        230,
+        33
+      ]
+    }
+  },
+  "gazebo_layout": {
+    "mode": 0,
+    "window": [
+      960,
+      0,
+      960,
+      1080
+    ],
+    "window_id": 8388626
+  },
+  "buttons": "fog, night, active-mode toggle, weather reset, pause/resume passed",
+  "paused_pose_invariant": true
+}

@@ -7,10 +7,12 @@ Strictly traditional CV (OpenCV / NumPy only; no neural networks).
 """
 import time
 
+import cv2
+
 import numpy as np
 
 from lane_perception import LaneCalibration, LanePerception
-from obstacle_perception import ObstaclePerception
+from obstacle_perception import ObstaclePerception, build_ego_lane_roi
 
 
 class PerceptionPipeline:
@@ -39,12 +41,10 @@ class PerceptionPipeline:
             vote_window=vote_window,
         )
         self.obstacle_perception = ObstaclePerception(ym_per_pix=self.calibration.ym_per_pix)
-        self._prev_crosswalk_band = None
 
     def reset(self):
         """Reset all stateful filters, tracking history, and voting buffers."""
         self.lane_perception.reset()
-        self._prev_crosswalk_band = None
 
     def set_current_lane(self, lane_name):
         """Inform perception of active ego lane ('RIGHT' or 'LEFT')."""
@@ -84,18 +84,27 @@ class PerceptionPipeline:
         if not isinstance(bev_enhanced, np.ndarray) or bev_enhanced.ndim != 3:
             raise ValueError("bev_enhanced must be a 3-channel BGR numpy ndarray")
 
-        # Mask only the detected zebra crosswalk row band from lane fitting so
-        # closed-loop tracking continues smoothly on unoccluded road rows below it.
+        # Detect zebra paint before fitting lanes: otherwise the first visible
+        # stripes can corrupt the polynomials used to find that same crosswalk.
         H, W = bev_enhanced.shape[:2]
+        tracker = self.lane_perception
+        roi, _ = build_ego_lane_roi(bev_enhanced.shape, tracker.prev_left,
+                                   tracker.prev_right,
+                                   inset_px=self.obstacle_perception.roi_inset_px)
+        if valid_mask is not None:
+            roi &= valid_mask.astype(bool)
+        detected, _, box, _ = self.obstacle_perception.detect_crosswalk(
+            bev_enhanced, cv2.cvtColor(bev_enhanced, cv2.COLOR_BGR2HSV),
+            cv2.cvtColor(bev_enhanced, cv2.COLOR_BGR2HLS), roi)
         lane_valid = valid_mask
-        if self._prev_crosswalk_band is not None:
-            y_lo, y_hi = self._prev_crosswalk_band
-            if (H - y_hi) >= 70:
-                if lane_valid is None:
-                    lane_valid = np.full((H, W), 255, dtype=np.uint8)
-                else:
-                    lane_valid = lane_valid.copy()
-                lane_valid[y_lo:y_hi, :] = 0
+        if detected:
+            # The detector reports the last qualifying 32-row band. Include
+            # the preceding band to remove the full stripe length, even nearby.
+            by, bh = int(box[1]), int(box[3])
+            lane_valid = (np.full((H, W), 255, dtype=np.uint8)
+                          if valid_mask is None else valid_mask.copy())
+            lane_valid[max(0, by - self.obstacle_perception.crosswalk_band_h):
+                       min(H, by + bh + 6), :] = 0
 
         lane_res = self.lane_perception.process(
             bev_enhanced, valid_mask=lane_valid, current_lane=current_lane
@@ -103,13 +112,6 @@ class PerceptionPipeline:
         obs_res = self.obstacle_perception.process(
             bev_enhanced, left_poly=lane_res.left_poly, right_poly=lane_res.right_poly
         )
-
-        cw_bbox = obs_res.debug_overlays.get("crosswalk_bbox")
-        if obs_res.crosswalk_detected and cw_bbox is not None and len(cw_bbox) == 4:
-            by, bh = int(cw_bbox[1]), int(cw_bbox[3])
-            self._prev_crosswalk_band = (max(0, by - 6), min(H, by + bh + 6))
-        else:
-            self._prev_crosswalk_band = None
 
         latency_ms = (time.perf_counter() - t0) * 1000.0
 

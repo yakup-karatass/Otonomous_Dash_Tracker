@@ -59,6 +59,7 @@ class ScenarioWindow(QtWidgets.QWidget):
         self.pending_mode = None
         self.operation_id = 0
         self.last_action = None
+        self.capture_pending = False
         self.capture_on_action = os.environ.get("DASH_GUI_CAPTURE") == "1"
         self.frame = None
         self.setWindowTitle('Oval scenario — Camera / BEV / Enhancement')
@@ -142,6 +143,7 @@ class ScenarioWindow(QtWidgets.QWidget):
                 self.pending_mode = mode
             return
         self.busy = True
+        self.capture_pending = mode != 'status'
         if mode != 'status':
             self.operation_id += 1
             self.last_action = mode
@@ -163,6 +165,13 @@ class ScenarioWindow(QtWidgets.QWidget):
                     if not re.search(r'data:\s*true', response):
                         raise RuntimeError('Weather change was not acknowledged; check renderer logs')
                 status=environment_status()
+                if mode == 'play':
+                    deadline = time.monotonic() + 5
+                    while status['paused'] == paused and time.monotonic() < deadline:
+                        time.sleep(.05)
+                        status = environment_status()
+                    if status['paused'] == paused:
+                        raise RuntimeError('Gazebo did not apply the requested pause state')
                 if not self.closing:
                     self.result.emit(status, '')
             except Exception as exc:
@@ -186,8 +195,9 @@ class ScenarioWindow(QtWidgets.QWidget):
         diagnostic=dict(state or {})
         diagnostic.update(operation_id=self.operation_id,last_action=self.last_action,busy=False,error=error)
         Path('/tmp/dash_ui_state.json').write_text(json.dumps(diagnostic))
-        if self.capture_on_action and self.last_action is not None:
+        if self.capture_on_action and self.capture_pending:
             QtCore.QTimer.singleShot(100,lambda:self.grab().save('/tmp/dash_hud_capture.png'))
+        self.capture_pending = False
         if self.pending_mode is not None:
             pending=self.pending_mode
             self.pending_mode=None

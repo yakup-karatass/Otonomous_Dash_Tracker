@@ -1,0 +1,46 @@
+{
+  "day": {
+    "left_poly": [
+      -0.000512724683963016,
+      0.17315716598833952,
+      228.49261416756102
+    ],
+    "right_poly": [
+      -0.00025183348994354057,
+      0.07042069234670746,
+      391.7789635510466
+    ],
+    "lane_center_offset_m": -0.3858653289560106,
+    "curvature_radius_m": 163.268420202503,
+    "divider_type": "DASHED",
+    "current_lane": "RIGHT",
+    "lead_vehicle_detected": false,
+    "lead_vehicle_dist_m": null,
+    "cone_detected": false,
+    "cone_dist_m": null,
+    "crosswalk_detected": true,
+    "crosswalk_dist_m": 6.6295264623955426
+  },
+  "night": {
+    "left_poly": [
+      -0.0001171079937413744,
+      0.033820050711191076,
+      237.48713634498168
+    ],
+    "right_poly": [
+      -0.0002111561620880998,
+      0.05210655834592039,
+      392.66136023787215
+    ],
+    "lane_center_offset_m": -0.26680267208890807,
+    "curvature_radius_m": 378.23874939099915,
+    "divider_type": "DASHED",
+    "current_lane": "RIGHT",
+    "lead_vehicle_detected": false,
+    "lead_vehicle_dist_m": null,
+    "cone_detected": false,
+    "cone_dist_m": null,
+    "crosswalk_detected": true,
+    "crosswalk_dist_m": 6.462395543175488
+  }
+}

@@ -1,0 +1,14 @@
+[INFO] [launch]: All log files can be found below /tmp/.ros/log/2026-11-30-17-05-37-383233-6231bec7ce3e-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz-1]: process started with pid [34]
+[gz-1] QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-ubuntu'
+[INFO] [parameter_bridge-2]: process started with pid [210]
+[INFO] [image_bridge-3]: process started with pid [211]
+[INFO] [slow_vehicle_controller-4]: process started with pid [212]
+[INFO] [scenario_node-5]: process started with pid [213]
+[parameter_bridge-2] [INFO] [1796058349.510889219] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/cmd_vel (geometry_msgs/msg/Twist) -> /cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796058349.515399665] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/vehicle/odometry (gz.msgs.Odometry) -> /vehicle/odometry (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796058349.518249380] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796058349.520621745] [ros_gz_bridge]: Creating ROS->GZ service bridge [/world/oval_course/set_pose (ros_gz_interfaces/srv/SetEntityPose -> /)]
+[scenario_node-5] QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-ubuntu'
+[parameter_bridge-2] [INFO] [1796058353.234524225] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)

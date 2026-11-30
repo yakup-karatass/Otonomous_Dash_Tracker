@@ -223,3 +223,46 @@ checks on the finished source. An explicitly requested Gazebo world reset from
 Night restored Day at simulation time 0 and the original spawn pose. Weather
 buttons themselves never issue that destructive world reset. Evidence is in
 `reports/weather_reset/`.
+
+### Yakup — 30 November 2026: latest Mehmet merge and right-side BEV HUD
+
+Fetched Mehmet's latest branch (`64be15b`, including `f5e5238`) and merged it into
+`yakup`. Preserved the 250 Hz physics / 15 Hz camera settings, disabled sunlight
+shadows, extended camera watchdog and revised closed-loop crosswalk approach.
+Resolved the `scenario_node.py` conflict by retaining the Qt weather window and
+its event loop/shutdown, rather than instantiating the additional OpenCV window
+layout manager. Existing camera mounting/calibration and ROS topics are unchanged.
+
+Moved Raw BEV and Enhanced BEV into a stacked column on the right of the HUD,
+with perception status above them, leaving the left-turn camera view clear.
+Live button verification exposed a pause/resume acknowledgement race; the Qt
+worker now waits for the actual pause state before reporting completion.
+Diagnostic screenshots now occur only after button actions, reducing status-poll
+overhead. Added a separate output-directory option to the native GUI check so
+historical screenshots are preserved.
+
+The fresh desktop GUI tests passed all weather/toggle/reset/pause/resume actions,
+exact pose/time preservation and 50/50 window placement. Inspected the real Night
+HUD showing the right-side tiles and headlight illumination. Sensor transitions
+retained both lane boundaries in Day, Foggy, Night and restored Day. The 32 Python
+tests, two trajectory tests, duplicate-timestamp callback test and three shutdown
+tests passed. Road regeneration preserved the camera, headlights and plugins in
+a temporary world and remained semantically idempotent. New evidence is under
+`reports/mehmet_merge_20261130/`; see `reports/MEHMET_MERGE_VERIFICATION.md`.
+
+The first integrated Night finish test departed the road and was stopped for
+inspection. Added same-frame crosswalk exclusion before lane fitting and retained
+single-boundary temporal identity through turns; its image-center-crossing
+regression failed before the fix. All 34 Python tests pass. Native finish fixtures
+see the crossing in Day and Night. Added crosswalk/curvature status diagnostics,
+road-departure detection and optional native final-approach captures to the full
+run checker. Diagnostic fixture pose changes are separate from weather controls
+and from the clean scenario tests.
+
+The final clean desktop run completed all nine FSM states and stopped before the
+crosswalk after Foggy and Night transitions, with no reset/teleport. The added
+road-departure check passed. It processed 1,670 valid frames in 325.84 wall seconds
+(5.13 FPS; 56.73 ms mean processing latency). All child processes exited cleanly.
+The final verification report retains the earlier failure as well as the successful
+run, native approach frames, metrics and all 34-test regression output. No simulation
+is left running after verification.

@@ -178,29 +178,30 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
     cv2.putText(view, metrics_txt, (x_cursor + 18, 33), FONT_BODY, 0.52,
                 (255, 255, 255), 1, cv2.LINE_AA)
 
-    # 5. Bottom-Left Side-by-Side BEV Comparison Dock (Raw BEV vs Enhanced BEV)
+    # 5. Right-side stacked BEV dock; leave the left-turn camera view clear.
     pw, ph, hdr_h = 248, 136, 22
-    dock_y = HUD_H - (ph + hdr_h) - 10
-    dock_x0 = 10
     gap = 10
-    _blend_rect(view, dock_x0 - 4, dock_y - 4, dock_x0 + 2 * pw + gap + 4, HUD_H - 6,
+    dock_y = HUD_H - 2 * (ph + hdr_h) - gap - 10
+    dock_x0 = HUD_W - pw - 10
+    _blend_rect(view, dock_x0 - 4, dock_y - 4, dock_x0 + pw + 4, HUD_H - 6,
                 color=(16, 19, 24), alpha=0.85)
 
     for idx, (title, img_bev, accent) in enumerate((
         ('RAW BEV', raw, (180, 190, 205)),
         ('ENHANCED BEV', enhanced_annotated, (120, 245, 175)),
     )):
-        px = dock_x0 + idx * (pw + gap)
-        cv2.rectangle(view, (px, dock_y), (px + pw, dock_y + hdr_h), (28, 32, 40), -1)
-        cv2.putText(view, title, (px + 8, dock_y + 15), FONT_BODY, 0.43,
+        px = dock_x0
+        py = dock_y + idx * (ph + hdr_h + gap)
+        cv2.rectangle(view, (px, py), (px + pw, py + hdr_h), (28, 32, 40), -1)
+        cv2.putText(view, title, (px + 8, py + 15), FONT_BODY, 0.43,
                     accent, 1, cv2.LINE_AA)
         tile = cv2.resize(img_bev, (pw, ph), interpolation=cv2.INTER_AREA)
-        view[dock_y + hdr_h:dock_y + hdr_h + ph, px:px + pw] = tile
-        cv2.rectangle(view, (px, dock_y), (px + pw, dock_y + hdr_h + ph), (105, 115, 130), 1)
+        view[py + hdr_h:py + hdr_h + ph, px:px + pw] = tile
+        cv2.rectangle(view, (px, py), (px + pw, py + hdr_h + ph), (105, 115, 130), 1)
 
-    # 6. Bottom-Right Compact Lane & Hazard Telemetry Card
-    card_w, card_h = 230, 118
-    cx1, cy1 = HUD_W - card_w - 10, HUD_H - card_h - 10
+    # 6. Lane/hazard card above the BEV tiles in the same right-side column.
+    card_w, card_h = pw, 118
+    cx1, cy1 = dock_x0, dock_y - card_h - gap
     _blend_rect(view, cx1, cy1, cx1 + card_w, cy1 + card_h, color=(18, 22, 28), alpha=0.85)
     cv2.rectangle(view, (cx1, cy1), (cx1 + card_w, cy1 + card_h), (105, 115, 130), 1)
     cv2.rectangle(view, (cx1, cy1), (cx1 + card_w, cy1 + 22), (30, 35, 44), -1)

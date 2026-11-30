@@ -33,3 +33,40 @@ class WeatherSensorTests(unittest.TestCase):
                 cv2.fillConvexPoly(frame,polygon,(160,160,160))
                 result=ObstaclePerception().process(frame,[0,0,160],[0,0,480])
                 self.assertTrue(result.lead_vehicle_detected)
+
+    def test_first_crosswalk_frame_does_not_replace_lane_boundaries(self):
+        import numpy as np
+        for top in (230, 290):
+            with self.subTest(top=top):
+                pipeline = PerceptionPipeline()
+                clean = np.full((360, 640, 3), 65, np.uint8)
+                clean[:, 155:165] = 240
+                clean[:, 475:485] = 240
+                pipeline.process(clean)
+                moved = np.full_like(clean, 65)
+                moved[:, 163:173] = 240
+                moved[:, 483:493] = 240
+                for x in range(188, 478, 40):
+                    moved[top:top+55, x:x+16] = 240
+                state = pipeline.process(moved)
+                self.assertTrue(state['crosswalk_detected'])
+                center = sum(np.polyval(state[key], 359) for key in
+                             ('left_poly', 'right_poly')) / 2
+                self.assertAlmostEqual(center, 328.5, delta=8)
+                self.assertGreater(center, 322.5)  # Still tracks road movement.
+
+    def test_single_right_boundary_keeps_its_identity_across_image_center(self):
+        import numpy as np
+        from lane_perception import LanePerception
+        tracker = LanePerception()
+        for shift in range(0, -201, -8):
+            image = np.full((360, 640, 3), 65, np.uint8)
+            if shift == 0:
+                image[:, 155:165] = 240
+            image[:, 475+shift:485+shift] = 240
+            result = tracker.process(image)
+        center = sum(np.polyval(poly, 359) for poly in
+                     (result.left_poly, result.right_poly)) / 2
+        self.assertLess(center, 160)
+        self.assertAlmostEqual(np.polyval(result.right_poly, 359) -
+                               np.polyval(result.left_poly, 359), 320, delta=10)

@@ -1,0 +1,38 @@
+{
+  "perception": {
+    "state": "FINAL_APPROACH",
+    "reason": "",
+    "finished": false,
+    "divider_type": "SOLID",
+    "offset_m": -0.4065290634653352,
+    "left_poly": [
+      -0.0025024678727918297,
+      2.06149608264838,
+      -193.66728622963151
+    ],
+    "right_poly": [
+      -0.0025024678727918297,
+      2.06149608264838,
+      -33.917286229631515
+    ],
+    "tracking": "single_fallback"
+  },
+  "image": true,
+  "world": {
+    "mode": 2,
+    "paused": false,
+    "sim_time_ns": 162096000000,
+    "position": [
+      39.46958473373988,
+      -29.921729648241282,
+      0.04000029695691787
+    ],
+    "rotation": [
+      4.107140799601984e-08,
+      -3.618540169712885e-08,
+      0.04100711275390946
+    ],
+    "cameras": 1,
+    "headlights": 2
+  }
+}

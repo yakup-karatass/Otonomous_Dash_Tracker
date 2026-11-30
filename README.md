@@ -21,6 +21,9 @@ the native camera/HUD. Night clears fog and turns on the attached headlights;
 clicking an active mode or Reset weather restores daytime. No weather action
 restarts Gazebo or resets the vehicle/FSM.
 
+Raw BEV and Enhanced BEV are stacked on the right of the camera view, with
+perception status above them, leaving the left-turn view unobstructed.
+
 The HUD and Gazebo automatically occupy the left/right halves of the active
 screen work area. See [weather controls and test guide](image_processing/gazebo_ws/WEATHER_CONTROLS.md)
 for renderer details, modified files, service APIs, limitations and tests.
@@ -57,7 +60,8 @@ preserving its current vehicle and camera. This is the only supported world.
 ## Tested environment
 
 ROS 2 Jazzy, Gazebo Harmonic, colcon, Python, OpenCV and NumPy run inside the
-supplied Ubuntu ROS Docker image. `cv_bridge`, `ros_gz_image`, `ros_gz_bridge`,
+supplied Ubuntu ROS Docker image. Mehmet's latest runtime settings use 250 Hz
+physics and a 640x360 camera at 15 Hz; wall-clock throughput depends on rendering. `cv_bridge`, `ros_gz_image`, `ros_gz_bridge`,
 and `ros_gz_interfaces` connect vision, commands and simulation services. The
 host desktop in this project uses Linux / Xwayland.
 
@@ -173,6 +177,10 @@ vehicle/cone/crosswalk detection, all nine FSM states, clearance gating, stale
 inputs, final-stop latching, HUD projection and CSV/JSON export.
 
 ## Results and project records
+
+The latest merge and right-side HUD checks are recorded in
+[Mehmet merge verification](reports/MEHMET_MERGE_VERIFICATION.md). Earlier results
+below describe their original code/settings and remain available for comparison.
 
 The first complete nine-state Gazebo scenario processed 7,423 frames over
 324.23 s, averaging 22.89 valid-frame FPS and 42.72 ms callback latency. It
