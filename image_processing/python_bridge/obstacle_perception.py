@@ -217,6 +217,7 @@ class ObstaclePerception:
         l_ch = hls[..., 1]
         s_ch = hsv[..., 1]
         v_ch = hsv[..., 2]
+        roi_area = int(np.count_nonzero(valid_roi))
         asphalt_l = float(np.median(l_ch[valid_roi]))
         asphalt_s = float(np.median(s_ch[valid_roi]))
 
@@ -275,7 +276,7 @@ class ObstaclePerception:
                                          minLineLength=max(18,int(.55*w)),maxLineGap=3)
                 if segments is not None:
                     straight_bumper=any(abs(x2-x1)>=.5*w and abs(y2-y1)<=.65*max(1,abs(x2-x1))
-                                        for x1,y1,x2,y2 in segments[:,0])
+                                        for x1,y1,x2,y2 in segments.reshape(-1, 4))
             if not straight_bumper:
                 continue
             y_max = y + h
@@ -285,7 +286,16 @@ class ObstaclePerception:
 
         if best_box is None:
             return False, None, None
-        return True, self._dist_from_ymax(best_ymax, H), best_box
+
+        # A 3D vehicle taller than the ground plane stretches toward the top of BEV;
+        # clamp the visualization box to a realistic ~5 m ground footprint anchored
+        # at y_max so the red box wraps the car instead of expanding across the road.
+        bx, by, bw, bh = best_box
+        max_footprint_h = max(90, int(round(5.0 / max(self.ym_per_pix, 1e-4))))
+        if bh > max_footprint_h:
+            by = (by + bh) - max_footprint_h
+            bh = max_footprint_h
+        return True, self._dist_from_ymax(best_ymax, H), (bx, by, bw, bh)
 
     def process(self, bev_enhanced, left_poly=None, right_poly=None):
         """Run all B4 detectors on BGR bev_enhanced and return ObstacleResult."""

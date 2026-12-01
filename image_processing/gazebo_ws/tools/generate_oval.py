@@ -59,6 +59,42 @@ def make():
         world.remove(world.find(f"model[@name='{name}']"))
     car = world.find("model[@name='dashbot']")
     car.find('pose').text = '-38 -26 0 0 0 0'
+    # Position headlights flush with the front bumper, pitched downward with a wide
+    # dipped-beam cone so light begins right in front of the car, without shadow maps.
+    base_link = car.find("link[@name='base_link']")
+    for light in car.findall('.//light'):
+        cs = light.find('cast_shadows')
+        if cs is not None:
+            cs.text = 'false'
+        lname = light.attrib.get('name', '')
+        if 'headlight' in lname:
+            side_y = 0.58 if 'left' in lname else -0.58
+            pose_el = light.find('pose')
+            if pose_el is not None:
+                pose_el.text = f'2.02 {side_y:.2f} 0.08 0 0 0'
+            dir_el = light.find('direction')
+            if dir_el is not None:
+                dir_el.text = '1 0 -0.22'
+            spot_el = light.find('spot')
+            if spot_el is not None:
+                if spot_el.find('inner_angle') is not None:
+                    spot_el.find('inner_angle').text = '0.55'
+                if spot_el.find('outer_angle') is not None:
+                    spot_el.find('outer_angle').text = '1.25'
+                if spot_el.find('falloff') is not None:
+                    spot_el.find('falloff').text = '0.75'
+    # Add visible front headlight lenses on dashbot's bumper (idempotent on re-run)
+    if base_link is not None:
+        for lens_name, side_y in (('headlight_lens_left', 0.58), ('headlight_lens_right', -0.58)):
+            existing = base_link.find(f"visual[@name='{lens_name}']")
+            if existing is not None:
+                base_link.remove(existing)
+            lens = ET.SubElement(base_link, 'visual', name=lens_name)
+            ET.SubElement(lens, 'pose').text = f'2.01 {side_y:.2f} 0.10 0 0 0'
+            ET.SubElement(ET.SubElement(ET.SubElement(lens, 'geometry'), 'box'), 'size').text = '0.04 0.28 0.14'
+            mat = ET.SubElement(lens, 'material')
+            ET.SubElement(mat, 'diffuse').text = '1 0.96 0.85 1'
+            ET.SubElement(mat, 'emissive').text = '0.85 0.82 0.70 1'
     # Keep 640x360 resolution at 15 Hz without frustum visualization to keep RTF high under software GL
     cam_sensor = car.find(".//sensor[@name='camera']")
     if cam_sensor is not None:
@@ -79,22 +115,52 @@ def make():
     road = ET.SubElement(world, 'model', name='oval_road')
     ET.SubElement(road, 'static').text = 'true'
     link = ET.SubElement(road, 'link', name='surface')
-    n = math.ceil(LENGTH / 1.0)
-    step = LENGTH / n
-    for i in range(n):
-        x, y, yaw = point((i + .5) * step)
-        for kind in ('visual',):
-            box(link, kind, f'road_{kind}_{i}', x, y, 0, yaw, step + .12, WIDTH, .08,
-                '0.12 0.12 0.12 1' if kind == 'visual' else None)
-        for label, radius in (('inner', 20.1), ('outer', 27.9)):
-            x, y, yaw = point((i + .5) * step, radius)
-            box(link, 'visual', f'{label}_{i}', x, y, .047, yaw, step * max(1, radius/RADIUS) + .15, .14, .012, '1 1 1 1')
-        # Solid divider after the launch zone; dashed elsewhere.
-        s = (i + .5) * step
-        solid = 20 < s < 90
-        if solid or (s % 8 < 4):
+
+    # Merge the two 80 m straight sections into single boxes (slashes Ogre2 draw
+    # calls by ~4x under CPU software GL with identical track geometry).
+    for idx, (sy, syaw) in enumerate(((-RADIUS, 0.0), (RADIUS, math.pi))):
+        box(link, 'visual', f'road_straight_{idx}', 0.0, sy, 0, syaw, STRAIGHT + 0.3, WIDTH, 0.08, '0.12 0.12 0.12 1')
+        for label, r_off in (('inner', 20.1), ('outer', 27.9)):
+            by = -r_off if idx == 0 else r_off
+            box(link, 'visual', f'{label}_straight_{idx}', 0.0, by, 0.047, syaw, STRAIGHT + 0.3, 0.14, 0.012, '1 1 1 1')
+
+    # Curved sections (each arc is pi*RADIUS ≈ 75.4 m) using smooth 2.0 m segments
+    arc_len = math.pi * RADIUS
+    n_arc = math.ceil(arc_len / 2.0)
+    arc_step = arc_len / n_arc
+    for curve_idx, s_base in enumerate((STRAIGHT, 2 * STRAIGHT + arc_len)):
+        for i in range(n_arc):
+            s = s_base + (i + 0.5) * arc_step
             x, y, yaw = point(s)
-            box(link, 'visual', f'divider_{i}', x, y, .048, yaw, step + .02, .15, .012, '1 1 1 1')
+            box(link, 'visual', f'road_curve_{curve_idx}_{i}', x, y, 0, yaw, arc_step + 0.25, WIDTH, 0.08, '0.12 0.12 0.12 1')
+            for label, radius in (('inner', 20.1), ('outer', 27.9)):
+                bx, by, byaw = point(s, radius)
+                box(link, 'visual', f'{label}_curve_{curve_idx}_{i}', bx, by, 0.047, byaw,
+                    arc_step * max(1.0, radius / RADIUS) + 0.25, 0.14, 0.012, '1 1 1 1')
+
+    # Center divider: solid from 20 < s < 90 (merged on straight 20..80, 2 m on curve 80..90),
+    # dashed (4 m paint / 4 m gap) elsewhere.
+    box(link, 'visual', 'divider_solid_straight', 10.0, -RADIUS, 0.048, 0.0, 60.2, 0.15, 0.012, '1 1 1 1')
+    div_idx = 0
+    s_cur = 80.0
+    while s_cur < 90.0:
+        seg = min(2.0, 90.0 - s_cur)
+        x, y, yaw = point(s_cur + 0.5 * seg)
+        box(link, 'visual', f'divider_solid_c_{div_idx}', x, y, 0.048, yaw, seg + 0.15, 0.15, 0.012, '1 1 1 1')
+        s_cur += seg
+        div_idx += 1
+    for dash_start in range(0, int(LENGTH), 8):
+        if 20 <= dash_start < 90:
+            continue
+        # 4 m dash split into 2x2 m on curves or 1x4 m on straights
+        on_straight = (dash_start + 4 <= STRAIGHT) or (STRAIGHT + arc_len <= dash_start and dash_start + 4 <= 2 * STRAIGHT + arc_len)
+        if on_straight:
+            x, y, yaw = point(dash_start + 2.0)
+            box(link, 'visual', f'divider_dash_{dash_start}', x, y, 0.048, yaw, 4.0, 0.15, 0.012, '1 1 1 1')
+        else:
+            for sub in (1.0, 3.0):
+                x, y, yaw = point(dash_start + sub)
+                box(link, 'visual', f'divider_dash_{dash_start}_{int(sub)}', x, y, 0.048, yaw, 2.05, 0.15, 0.012, '1 1 1 1')
     # Stripes lie along travel direction and span both lanes as a group.
     for i in range(8):
         box(link, 'visual', f'crosswalk_{i}', -37, -27.5 + i, .052, 0, 3, .55, .014, '1 1 1 1')
