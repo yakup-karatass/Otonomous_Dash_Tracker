@@ -1,0 +1,34 @@
+Starting >>> dash_environment
+Finished <<< dash_environment [9.30s]
+Starting >>> dash_lane_tracker
+Finished <<< dash_lane_tracker [1.14s]
+
+Summary: 2 packages finished [10.6s]
+[INFO] [launch]: All log files can be found below /tmp/.ros/log/2026-12-03-06-20-27-182918-9a921f63d712-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gz-1]: process started with pid [34]
+[gz-1] QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-ubuntu'
+[INFO] [parameter_bridge-2]: process started with pid [211]
+[INFO] [image_bridge-3]: process started with pid [212]
+[INFO] [slow_vehicle_controller-4]: process started with pid [213]
+[INFO] [scenario_node-5]: process started with pid [214]
+[parameter_bridge-2] [INFO] [1796278839.378447498] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/cmd_vel (geometry_msgs/msg/Twist) -> /cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796278839.385437139] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/vehicle/odometry (gz.msgs.Odometry) -> /vehicle/odometry (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796278839.389118107] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796278839.393622577] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/environment/state (gz.msgs.StringMsg) -> /environment/state (std_msgs/msg/String)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796278839.394315006] [ros_gz_bridge]: Creating ROS->GZ service bridge [/world/oval_course/set_pose (ros_gz_interfaces/srv/SetEntityPose -> /)]
+[scenario_node-5] QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-ubuntu'
+[parameter_bridge-2] [INFO] [1796278841.027191117] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[INFO] [scenario_node-5]: process has finished cleanly [pid 214]
+[INFO] [slow_vehicle_controller-4]: sending signal 'SIGINT' to process[slow_vehicle_controller-4]
+[INFO] [image_bridge-3]: sending signal 'SIGINT' to process[image_bridge-3]
+[INFO] [parameter_bridge-2]: sending signal 'SIGINT' to process[parameter_bridge-2]
+[INFO] [gz-1]: sending signal 'SIGINT' to process[gz-1]
+[image_bridge-3] [INFO] [1796279078.898017419] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] [INFO] [1796279078.898713615] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] terminate called after throwing an instance of 'std::system_error'
+[parameter_bridge-2]   what():  Invalid argument
+[INFO] [image_bridge-3]: process has finished cleanly [pid 212]
+[INFO] [slow_vehicle_controller-4]: process has finished cleanly [pid 213]
+[ERROR] [parameter_bridge-2]: process has died [pid 211, exit code -6, cmd '/opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist /vehicle/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /environment/state@std_msgs/msg/String[gz.msgs.StringMsg /world/oval_course/set_pose@ros_gz_interfaces/srv/SetEntityPose --ros-args'].
+[INFO] [gz-1]: process has finished cleanly [pid 34]

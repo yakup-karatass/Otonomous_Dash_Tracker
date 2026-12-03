@@ -1,0 +1,112 @@
+{
+  "completed": false,
+  "error": "Start checker early in the solid-road following section",
+  "changes": [],
+  "trace": [
+    {
+      "state": "FOLLOW_SLOW_VEHICLE",
+      "reason": "",
+      "finished": false,
+      "environment_mode": 0,
+      "reacquire_frames": 0,
+      "lead_vehicle_detected": false,
+      "lead_vehicle_dist_m": null,
+      "cone_detected": false,
+      "cone_dist_m": null,
+      "divider_metrics": {
+        "duty_cycle": 0.606,
+        "max_gap_px": 91,
+        "gap_count": 1,
+        "components": 2,
+        "frame_vote": "SOLID",
+        "near_gap_visible": false,
+        "stable_label": "SOLID",
+        "buffer_size": 1
+      },
+      "command_speed_mps": 0.0,
+      "crosswalk_detected": false,
+      "crosswalk_dist_m": null,
+      "path_curvature": 0.01703321111140535,
+      "divider_type": "SOLID",
+      "offset_m": -0.24394786537116278,
+      "left_poly": [
+        -0.0032404294261085907,
+        2.4929524125575524,
+        -242.15968165650074
+      ],
+      "right_poly": [
+        -0.0031186751282951115,
+        2.2657420684994016,
+        -26.12921871336388
+      ],
+      "tracking": "poly"
+    }
+  ],
+  "minimum_vehicle_center_distance_m": 52.02770759093163,
+  "minimum_straight_bumper_gap_m": Infinity,
+  "max_straight_lane_error_m": 0,
+  "samples": [
+    {
+      "world": {
+        "mode": 0,
+        "paused": false,
+        "sim_time_ns": 95328000000,
+        "position": [
+          36.92132339312446,
+          -26.082856377040066,
+          0.04000006323376437
+        ],
+        "rotation": [
+          -3.609831036305912e-08,
+          -8.507119761210073e-08,
+          0.020426562374802275
+        ],
+        "lead_position": [
+          47.87494385442906,
+          24.7787259416135,
+          0
+        ],
+        "cameras": 1,
+        "headlights": 2
+      },
+      "perception": {
+        "state": "FOLLOW_SLOW_VEHICLE",
+        "reason": "",
+        "finished": false,
+        "environment_mode": 0,
+        "reacquire_frames": 0,
+        "lead_vehicle_detected": false,
+        "lead_vehicle_dist_m": null,
+        "cone_detected": false,
+        "cone_dist_m": null,
+        "divider_metrics": {
+          "duty_cycle": 0.606,
+          "max_gap_px": 91,
+          "gap_count": 1,
+          "components": 2,
+          "frame_vote": "SOLID",
+          "near_gap_visible": false,
+          "stable_label": "SOLID",
+          "buffer_size": 1
+        },
+        "command_speed_mps": 0.0,
+        "crosswalk_detected": false,
+        "crosswalk_dist_m": null,
+        "path_curvature": 0.017033211133629038,
+        "divider_type": "SOLID",
+        "offset_m": -0.24394786717597602,
+        "left_poly": [
+          -0.0032404294261086206,
+          2.4929524125575524,
+          -242.15968165650074
+        ],
+        "right_poly": [
+          -0.0031186751294206678,
+          2.265742068501929,
+          -26.129218713364054
+        ],
+        "tracking": "poly"
+      }
+    }
+  ]
+}

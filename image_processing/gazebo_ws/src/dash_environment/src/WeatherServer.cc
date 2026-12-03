@@ -23,7 +23,7 @@ class WeatherServer : public gz::sim::System, public gz::sim::ISystemConfigure, 
   std::atomic<bool> paused{false};
   std::atomic<uint64_t> stateCode{0};
   std::mutex poseMutex, transitionMutex;
-  gz::math::Pose3d egoPose;
+  gz::math::Pose3d egoPose, leadPose;
   int64_t simulationTime=0;
   std::chrono::steady_clock::time_point lastPublish{};
  public:
@@ -46,7 +46,8 @@ class WeatherServer : public gz::sim::System, public gz::sim::ISystemConfigure, 
     out<<"{\"mode\":"<<renderer.applied<<",\"paused\":"<<(paused?"true":"false")
        <<",\"sim_time_ns\":"<<simulationTime<<",\"position\":["<<egoPose.Pos().X()<<","<<egoPose.Pos().Y()<<","<<egoPose.Pos().Z()
        <<"],\"rotation\":["<<egoPose.Rot().Roll()<<","<<egoPose.Rot().Pitch()<<","<<egoPose.Rot().Yaw()
-       <<"],\"cameras\":"<<renderer.cameras<<",\"headlights\":"<<renderer.headlights<<"}";
+       <<"],\"lead_position\":["<<leadPose.Pos().X()<<","<<leadPose.Pos().Y()<<","<<leadPose.Pos().Z()
+       <<"],\"lead_yaw\":"<<leadPose.Rot().Yaw()<<",\"cameras\":"<<renderer.cameras<<",\"headlights\":"<<renderer.headlights<<"}";
     reply.set_data(out.str());return true;
   }
 
@@ -75,6 +76,8 @@ class WeatherServer : public gz::sim::System, public gz::sim::ISystemConfigure, 
       std::lock_guard<std::mutex> lock(poseMutex);
       auto ego=ecm.EntityByComponents(gz::sim::components::Name("dashbot"),gz::sim::components::Model());
       if (ego!=gz::sim::kNullEntity) egoPose=gz::sim::worldPose(ego,ecm);
+      auto lead=ecm.EntityByComponents(gz::sim::components::Name("slow_vehicle"),gz::sim::components::Model());
+      if (lead!=gz::sim::kNullEntity) leadPose=gz::sim::worldPose(lead,ecm);
       simulationTime=info.simTime.count();
     }
     if (renderer.requested!=renderer.applied) events->Emit<gz::sim::events::ForceRender>();

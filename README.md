@@ -12,7 +12,20 @@ mode assumes the supplied isolated scene, with one slow vehicle and no rear
 traffic. Its forward-camera corridor check is not a general traffic clearance
 system.
 
+Current development status and continuation instructions are in
+[handover.md](handover.md). The Night and Foggy driving problems (road tracking,
+collisions, cone handling, missed crosswalk) are fixed: full missions in
+continuous Night, continuous Fog, Day and mixed weather complete all nine states
+without collision or road departure — see the
+[fix verification](reports/WEATHER_FIX_VERIFICATION.md). The changes are local
+and not yet committed.
+
 ## Runtime weather and split-screen GUI
+
+The latest [weather safety verification](reports/WEATHER_SAFETY_VERIFICATION.md)
+covers pause/resume transitions while following, depth-correct fog, Night exposure,
+false-cone rejection and conservative dash authorization. A lost followed vehicle
+now causes braking; it never grants permission to accelerate or overtake.
 
 The Qt HUD now has **Sisli · Foggy**, **Akşam · Night**, **Reset weather**, and
 **Pause / Resume** buttons. A weather click pauses Gazebo first, updates both
@@ -35,8 +48,8 @@ dependencies. The normal startup command remains `./start.sh`.
 | Owner | Component | Source |
 | --- | --- | --- |
 | Yakup | BEV warp, LAB-CLAHE, distance-weighted sharpening | `image_processing/python_bridge/preprocessing.py` |
-| Mehmet | Segmentation, curved tracking, divider classification | `image_processing/python_bridge/lane_perception.py` |
-| Mehmet | Vehicle, cone, crosswalk detection | `image_processing/python_bridge/obstacle_perception.py` |
+| Mehmet | Segmentation, three-line road-model tracking, divider classification | `image_processing/python_bridge/lane_perception.py` |
+| Mehmet | Vehicle, cone, lane-aligned zebra detection | `image_processing/python_bridge/obstacle_perception.py` |
 | Mehmet | Perception orchestrator | `image_processing/python_bridge/perception_pipeline.py` |
 | Yakup | Nine-state FSM, following, lane-change control, braking | `image_processing/python_bridge/fsm_controller.py` |
 | Yakup | Visible destination-lane checks and coordinate transfer | `image_processing/python_bridge/lane_change_support.py` |
@@ -171,8 +184,35 @@ ros2 topic hz /camera/image
 python3 /workspace/image_processing/gazebo_ws/tools/system_probe.py 8
 ```
 
+### Weather perception: how it works and how to measure it
+
+Lane geometry comes from a structured road model: the inner line, divider and
+outer line are fitted together as concentric arcs in metric BEV coordinates
+(comb Hough vote, Gauss-Newton refinement, Kalman filter), so a dashed, unlit,
+foggy or vehicle-hidden line no longer loses the road. The red car's camera
+silhouette is warped into BEV as an occlusion mask. Zebra crossings are found
+in a lane-aligned rectified image with a morphological top-hat. Overtaking
+legality integrates divider paint/gap observations along odometry distance.
+
+To measure perception against ground truth in Day/Fog/Night (diagnostic only;
+it teleports cars, so never run it alongside a scenario):
+
+```bash
+# capture ~3,300 labelled frames in a throw-away headless container (~11 min)
+image_processing/gazebo_ws/tools/capture_dataset.sh datasets/weather_groundtruth
+# score the current pipeline
+docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
+  'cd /workspace && python3 image_processing/gazebo_ws/tools/evaluate_dataset.py datasets/weather_groundtruth'
+```
+
+The dataset recorded for the 2 December fixes is kept locally in
+`datasets/weather_groundtruth_20261202` (git-ignored). The full mission checker
+accepts `--initial-weather night|fog|day` to keep one weather for the whole run.
+
 The recorded empty-curve fixture tests the false-vehicle stop that previously
-blocked the lap. Tests also cover solid/dashed boundaries, tracking fallback,
+blocked the lap. `tests/test_real_frame_regressions.py` replays real Night/Fog/Day
+Gazebo frames (night zebra, left-lane cone, divider hidden by the red car, tight
+curve, red car on the zebra) against their ground truth. Tests also cover solid/dashed boundaries, tracking fallback,
 vehicle/cone/crosswalk detection, all nine FSM states, clearance gating, stale
 inputs, final-stop latching, HUD projection and CSV/JSON export.
 

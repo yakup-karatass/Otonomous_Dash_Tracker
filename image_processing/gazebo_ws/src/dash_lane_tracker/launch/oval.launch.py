@@ -41,6 +41,7 @@ def generate_launch_description():
                 '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
                 '/vehicle/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry',
                 '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+                '/environment/state@std_msgs/msg/String[gz.msgs.StringMsg',
                 '/world/oval_course/set_pose@ros_gz_interfaces/srv/SetEntityPose']),
             Node(package='ros_gz_image',executable='image_bridge',arguments=['/camera/image']),
             Node(package='dash_lane_tracker',executable='slow_vehicle_controller',parameters=[{'use_sim_time':True,'speed_mps':LaunchConfiguration('slow_speed_mps')}]),

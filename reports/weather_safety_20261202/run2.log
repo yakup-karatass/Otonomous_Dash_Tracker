@@ -1,0 +1,27 @@
+START_LAUNCH 
+LANE_KEEP_DASHED 
+LANE_KEEP_SOLID 
+FOLLOW_SLOW_VEHICLE 
+Weather: night course: 23.566947179969205
+Weather: fog course: 35.66448594060108
+Completed: False error: None
+Traceback (most recent call last):
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 163, in <module>
+    main()
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 97, in main
+    spin(.15)
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 72, in spin
+    rclpy.spin_once(node, timeout_sec=.03)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 781, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+KeyboardInterrupt

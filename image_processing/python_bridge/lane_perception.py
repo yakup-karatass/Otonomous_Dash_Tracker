@@ -3,10 +3,13 @@
 Strictly traditional computer vision (OpenCV / NumPy only; no neural networks):
   - B1: Gap-preserving binary lane segmentation combining HLS/HSV white-lane
         thresholding with Sobel-X gradient magnitude gating.
-  - B2: Fault-tolerant curved lane tracking with search-around-previous-poly,
-        automatic histogram-seeded Sliding Window fallback, single-boundary
-        fallback synthesis, 2nd-order polynomial fitting, per-boundary linear
-        Kalman filtering, and metric CTE / curvature radius computation.
+  - B2: Fault-tolerant curved lane tracking with a structured three-line road
+        model (inner line, divider, outer line as concentric arcs in metric
+        ground coordinates): comb Hough voting tracked around the previous
+        model with a wide re-search fallback, robust Gauss-Newton refinement,
+        Kalman filtering, and metric lookahead/body offsets and curvature.
+        Every line supports the geometry, so a dashed, unlit, foggy or
+        vehicle-occluded boundary no longer loses lock.
   - B3: Strict center-divider Solid vs. Dashed classifier using 1D vertical
         run-length / dark-gap transition analysis, vertical duty cycle,
         connected component counting, and a majority-voting hysteresis buffer.
@@ -44,47 +47,6 @@ class LaneResult:
     divider_metrics: dict = field(default_factory=dict)
 
 
-class PolyKalmanFilter:
-    """3-state linear Kalman filter smoothing 2nd-order polynomial [a, b, c]."""
-
-    def __init__(self, process_noise=(1e-8, 1e-4, 2.0),
-                 measurement_noise=(5e-7, 2e-3, 18.0)):
-        self.Q = np.diag(np.asarray(process_noise, dtype=np.float64))
-        self.R = np.diag(np.asarray(measurement_noise, dtype=np.float64))
-        self.I = np.eye(3, dtype=np.float64)
-        self.reset()
-
-    def reset(self):
-        self.x = None
-        self.P = None
-
-    def update(self, measurement):
-        """Update with measured [a, b, c] (or None for prediction-only step)."""
-        if measurement is None:
-            if self.x is None:
-                return None
-            self.P = self.P + self.Q
-            return self.x.copy()
-
-        z = np.asarray(measurement, dtype=np.float64).reshape(3)
-        if not np.all(np.isfinite(z)):
-            return self.x.copy() if self.x is not None else None
-
-        if self.x is None:
-            self.x = z.copy()
-            self.P = self.R.copy()
-            return self.x.copy()
-
-        # Predict (constant polynomial model: F = I)
-        P_pred = self.P + self.Q
-        # Update (H = I)
-        S = P_pred + self.R
-        K = P_pred @ np.linalg.inv(S)
-        self.x = self.x + K @ (z - self.x)
-        self.P = (self.I - K) @ P_pred
-        return self.x.copy()
-
-
 # ==========================================================================
 # B1. Binary Lane Segmentation (Gap-Preserving)
 # ==========================================================================
@@ -96,6 +58,7 @@ def segment_lanes(
     hsv_v_min=165,
     sobel_x_min=30,
     top_crop_frac=0.03,
+    suppress_zebra=True,
 ):
     """Produce a crisp, gap-preserving boolean lane mask from BGR bev_enhanced.
 
@@ -136,13 +99,16 @@ def segment_lanes(
             np.maximum(ridge[:, d:-d], r, out=ridge[:, d:-d])
 
     # 1) HLS/HSV white lane mask (+ yellow lane paint fallback, excluding orange cones)
-    orange_cone = (hsv[..., 0] <= 23) & (s_ch >= 100) & (v_ch >= 80)
+    orange_cone = (hsv[..., 0] <= 23) & (s_ch >= 45) & (v_ch >= 50)
     white_color = (l_ch >= hls_l_min) & (s_ch <= hsv_s_max) & (v_ch >= hsv_v_min)
     yellow_color = (
         (hsv[..., 0] >= 24) & (hsv[..., 0] <= 38)
         & (s_ch >= 75) & (v_ch >= 110)
     )
-    color_mask = (white_color | yellow_color) & (ridge >= 20) & (~orange_cone)
+    # Preserve narrow paint ridges in dim/foggy rows without admitting broad
+    # headlight pools. The floor prevents low-contrast noise becoming a lane.
+    ridge_floor = np.clip(np.percentile(ridge, 99, axis=1) * .25, 5, 20)[:, None]
+    color_mask = (white_color | yellow_color) & (ridge >= ridge_floor) & (~orange_cone)
 
     # 2) Sobel-X gradient magnitude (highlights vertical/curved lane edges)
     sobelx = np.abs(cv2.Sobel(l_ch, cv2.CV_32F, 1, 0, ksize=3))
@@ -154,7 +120,7 @@ def segment_lanes(
     # Require Sobel-X edges to lie on bright, low-saturation or yellow paint (never orange cones)
     grad_mask = (
         (sobel_scaled >= sobel_x_min)
-        & (ridge >= 18)
+        & (ridge >= ridge_floor)
         & ((s_ch <= 85) | yellow_color)
         & (~orange_cone)
     )
@@ -174,7 +140,7 @@ def segment_lanes(
     # Suppress densely packed zebra crosswalk bands (>= 5 closely spaced stripes)
     # while NEVER touching normal 3-line two-lane roads (outer + divider + outer).
     band_h = 24
-    for y1 in range(top_cut, H, band_h // 2):
+    for y1 in (range(top_cut, H, band_h // 2) if suppress_zebra else ()):
         y2 = min(H, y1 + band_h)
         band = mask[y1:y2]
         col_fill = band.mean(axis=0) >= 0.35
@@ -196,104 +162,8 @@ def segment_lanes(
 # ==========================================================================
 # B2. Polynomial Fitting & Fault-Tolerant Tracking Helpers
 # ==========================================================================
-def fit_poly(x, y, min_points=25, min_y_span=25):
-    """Fit x(y) = a*y^2 + b*y + c, returning np.ndarray(3) or None."""
-    if len(x) < min_points or len(x) != len(y):
-        return None
-    if int(np.max(y) - np.min(y)) < min_y_span:
-        return None
-    try:
-        coeffs = np.polyfit(y.astype(np.float64), x.astype(np.float64), 2)
-    except (np.linalg.LinAlgError, ValueError):
-        return None
-    return coeffs if np.all(np.isfinite(coeffs)) else None
-
-
 def _eval_poly(coeffs, y):
     return coeffs[0] * (y ** 2) + coeffs[1] * y + coeffs[2]
-
-
-def _poly_pair_sane(left_c, right_c, H, expected_width_px,
-                    min_ratio=0.55, max_ratio=1.55):
-    """Verify fitted left/right boundaries maintain plausible lane width."""
-    if left_c is None or right_c is None:
-        return False
-    for y_eval in (H - 1, H // 2):
-        w = float(_eval_poly(right_c, y_eval) - _eval_poly(left_c, y_eval))
-        if w < min_ratio * expected_width_px or w > max_ratio * expected_width_px:
-            return False
-    return True
-
-
-def _search_around_poly(nonzero_x, nonzero_y, left_poly, right_poly, margin=45):
-    """Fast frame-to-frame pixel search within ±margin of previous polynomials."""
-    lx_pred = _eval_poly(left_poly, nonzero_y)
-    rx_pred = _eval_poly(right_poly, nonzero_y)
-    left_inds = np.abs(nonzero_x - lx_pred) < margin
-    right_inds = np.abs(nonzero_x - rx_pred) < margin
-    # Resolve any overlap cleanly by assigning to the closer boundary
-    both = left_inds & right_inds
-    if np.any(both):
-        closer_left = np.abs(nonzero_x[both] - lx_pred[both]) <= np.abs(nonzero_x[both] - rx_pred[both])
-        both_idx = np.flatnonzero(both)
-        left_inds[both_idx[~closer_left]] = False
-        right_inds[both_idx[closer_left]] = False
-    return (
-        nonzero_x[left_inds], nonzero_y[left_inds],
-        nonzero_x[right_inds], nonzero_y[right_inds],
-    )
-
-
-def _sliding_window_search(mask, expected_width_px, n_windows=9, margin=48, minpix=15):
-    """Full histogram-seeded Sliding Window search across the BEV mask."""
-    H, W = mask.shape[:2]
-    mid = W // 2
-    hist = mask[H // 3:].sum(axis=0)
-    full_hist = mask.sum(axis=0)
-
-    half_w = expected_width_px / 2.0
-    band = max(45, int(expected_width_px * 0.35))
-    l_lo = max(0, int(mid - half_w - band))
-    l_hi = min(mid, int(mid - half_w + band))
-    r_lo = max(mid, int(mid + half_w - band))
-    r_hi = min(W, int(mid + half_w + band))
-
-    l_slice = hist[l_lo:l_hi] if l_hi > l_lo else hist[:mid]
-    if l_slice.size and l_slice.max() == 0:
-        l_slice = full_hist[l_lo:l_hi] if l_hi > l_lo else full_hist[:mid]
-    r_slice = hist[r_lo:r_hi] if r_hi > r_lo else hist[mid:]
-    if r_slice.size and r_slice.max() == 0:
-        r_slice = full_hist[r_lo:r_hi] if r_hi > r_lo else full_hist[mid:]
-
-    if l_slice.size and l_slice.max() > 0:
-        xl = int(np.argmax(l_slice)) + (l_lo if l_hi > l_lo else 0)
-    else:
-        xl = int(max(0, mid - half_w))
-
-    if r_slice.size and r_slice.max() > 0:
-        xr = int(np.argmax(r_slice)) + (r_lo if r_hi > r_lo else mid)
-    else:
-        xr = int(min(W - 1, mid + half_w))
-
-    win_h = max(1, H // n_windows)
-    yy, xx = np.nonzero(mask)
-    left_mask = np.zeros(yy.shape, dtype=bool)
-    right_mask = np.zeros(yy.shape, dtype=bool)
-
-    for k in range(n_windows):
-        y_low = H - (k + 1) * win_h
-        y_high = H - k * win_h
-        in_y = (yy >= y_low) & (yy < y_high)
-        in_l = in_y & (np.abs(xx - xl) < margin)
-        in_r = in_y & (np.abs(xx - xr) < margin)
-        left_mask |= in_l
-        right_mask |= in_r
-        if in_l.sum() >= minpix:
-            xl = int(xx[in_l].mean())
-        if in_r.sum() >= minpix:
-            xr = int(xx[in_r].mean())
-
-    return xx[left_mask], yy[left_mask], xx[right_mask], yy[right_mask]
 
 
 def compute_geometry(left_poly, right_poly, cal: LaneCalibration):
@@ -406,6 +276,13 @@ class DividerClassifier:
 
         duty_cycle = float(profile.mean())
 
+        near_profile = profile[-min(120, len(profile)):]
+        near_runs = np.diff(np.r_[False, ~near_profile, False].astype(np.int8))
+        starts = np.flatnonzero(near_runs == 1)
+        ends = np.flatnonzero(near_runs == -1)
+        near_max_gap = max((int(b-a) for a,b in zip(starts,ends)), default=0)
+        near_solid = near_profile.mean() >= .80 and near_max_gap < self.min_gap_px
+
         # 1) Explicit white -> black -> white internal dark-gap measurement,
         #    plus leading/trailing valid asphalt gaps for a single isolated dash.
         on_rows = np.flatnonzero(profile)
@@ -444,7 +321,7 @@ class DividerClassifier:
             and trailing_gap >= self.min_gap_px
             and duty_cycle <= 0.45
         )
-        if duty_cycle >= self.solid_min_duty and max_gap_px < self.min_gap_px:
+        if near_solid or (duty_cycle >= self.solid_min_duty and max_gap_px < self.min_gap_px):
             vote = "SOLID"
         elif (
             max_gap_px >= self.min_gap_px
@@ -463,12 +340,17 @@ class DividerClassifier:
             "gap_count": int(gap_count),
             "components": int(valid_components),
             "frame_vote": vote,
+            "near_gap_visible": bool(profile[-min(24,total_rows):].mean() < .1 and np.any(near_profile)),
         }
         return vote, metrics
 
     def update(self, mask, divider_poly, valid_mask=None):
         """Update asymmetric hysteresis voting buffer and return ('SOLID'|'DASHED', metrics)."""
         vote, metrics = self.analyze_frame(mask, divider_poly, valid_mask=valid_mask)
+        if vote != "DASHED":
+            # Unknown is not permission. Revoke stale DASHED immediately when
+            # current evidence is missing or solid, including after lighting loss.
+            self.reset()
         if vote is not None:
             self.votes.append(vote)
             n = len(self.votes)
@@ -495,10 +377,199 @@ class DividerClassifier:
 
 
 # ==========================================================================
+# B2+. Structured three-line road model (comb Hough vote + Gauss-Newton fit)
+# ==========================================================================
+class RoadModel:
+    """Concentric three-line road model in metric ground coordinates.
+
+    Coordinates: X metres right of the camera axis, Y metres forward of the
+    camera (the BEV bottom row is Y = ``near_m``). A reference arc leaves the
+    camera ground point with heading ``psi`` (radians, positive to the right)
+    and curvature ``kappa`` (1/m, positive curving left). Road lines are the
+    concentric arcs at left offsets ``o - k*w`` for k = -1, 0, +1: the inner
+    line, the divider and the outer line. Offsets of a circle are circles, so
+    the three-line comb stays exact on the oval's tight bends.
+
+    Fitting all three lines jointly keeps geometry when the divider is dashed,
+    unlit at night, faded by fog or hidden by a vehicle. The comb vote makes an
+    isolated non-lane edge (vehicle side, zebra bar) unable to capture the fit.
+    """
+
+    TEETH = (-1, 0, 1)
+
+    def __init__(self, cal, near_m=5.0):
+        self.cal = cal
+        self.near_m = float(near_m)
+        self.w = float(cal.lane_width_px * cal.xm_per_pix)
+
+    # ---- coordinate conversion -------------------------------------------
+    def to_metric(self, u, v):
+        c = self.cal
+        return ((np.asarray(u, np.float64) - c.bev_width / 2.0) * c.xm_per_pix,
+                (c.bev_height - 1 - np.asarray(v, np.float64)) * c.ym_per_pix + self.near_m)
+
+    def to_pixels(self, X, Y):
+        c = self.cal
+        return (np.asarray(X) / c.xm_per_pix + c.bev_width / 2.0,
+                c.bev_height - 1 - (np.asarray(Y) - self.near_m) / c.ym_per_pix)
+
+    @staticmethod
+    def left_offset(X, Y, psi, kappa):
+        """Exact signed distance (positive left) from the reference arc."""
+        t = (np.sin(psi), np.cos(psi))
+        a = -X * t[1] + Y * t[0]        # component along the left normal
+        b = X * t[0] + Y * t[1]         # component along the tangent
+        u = 2 * a - kappa * (a * a + b * b)
+        return u / (1 + np.sqrt(np.maximum(1 - kappa * u, 1e-9)))
+
+    def line_points(self, model, k, sigma):
+        """Points of road line k along arc length ``sigma`` of the reference arc."""
+        o, psi, kappa = model
+        heading = psi - kappa * sigma
+        if abs(kappa) < 1e-7:
+            X = sigma * np.sin(psi) * np.ones_like(sigma)
+            Y = sigma * np.cos(psi)
+        else:
+            X = (np.cos(heading) - np.cos(psi)) / kappa
+            Y = (np.sin(psi) - np.sin(heading)) / kappa
+        off = o - k * self.w
+        return X - off * np.cos(heading), Y + off * np.sin(heading)
+
+    def line_poly_px(self, model, k):
+        """Quadratic x(y) in BEV pixels for road line k (shared contract)."""
+        c = self.cal
+        far = self.near_m + c.bev_height * c.ym_per_pix
+        sigma = np.linspace(0.0, far * 1.6, 200)
+        X, Y = self.line_points(model, k, sigma)
+        u, v = self.to_pixels(X, Y)
+        # Fit only the part visible in BEV (plus a small margin); metric
+        # control quantities come from the exact arc model, not this poly.
+        keep = (v >= -10) & (v <= c.bev_height + 40) & (u >= -0.75 * c.bev_width) & (u <= 1.75 * c.bev_width)
+        if np.count_nonzero(keep) < 8:
+            keep = (Y >= self.near_m - 2.0) & (Y <= far + 1.0)
+        if np.count_nonzero(keep) < 3:
+            keep = np.ones_like(Y, bool)
+        return np.polyfit(v[keep], u[keep], 2)
+
+    def lateral(self, model, k, Y):
+        """X of line k at forward distance Y (straight-line interpolation)."""
+        far = max(float(np.max(Y)), self.near_m) * 1.8 + 5.0
+        sigma = np.linspace(-8.0, far, 400)
+        X, Yl = self.line_points(model, k, sigma)
+        order = np.argsort(Yl)
+        return np.interp(Y, Yl[order], X[order])
+
+    # ---- comb Hough vote ---------------------------------------------------
+    def comb_search(self, X, Y, psis, kappas, o_lo, o_hi, bin_m=0.08):
+        if len(X) == 0:
+            return None
+        PS, KA = np.meshgrid(np.asarray(psis, float), np.asarray(kappas, float), indexing='ij')
+        PS, KA = PS.ravel(), KA.ravel()
+        s = self.left_offset(X[None, :], Y[None, :], PS[:, None], KA[:, None])
+        lo = o_lo - self.w - 0.5
+        nb = int(np.ceil((o_hi - o_lo + 2 * self.w + 1.0) / bin_m)) + 1
+        idx = np.floor((s - lo) / bin_m).astype(np.int64)
+        ok = (idx >= 0) & (idx < nb)
+        flat = idx + np.arange(len(PS))[:, None] * nb
+        hist = np.bincount(flat[ok], minlength=len(PS) * nb).reshape(len(PS), nb).astype(np.float64)
+        hist = hist[:, :-2] + hist[:, 1:-1] + hist[:, 2:]   # +-1 bin tolerance
+        tooth = int(round(self.w / bin_m))
+        c0 = max(int(np.floor((o_lo - lo) / bin_m)) - 1, tooth)
+        c1 = min(int(np.ceil((o_hi - lo) / bin_m)) - 1, hist.shape[1] - 1 - tooth)
+        if c1 < c0:
+            return None
+        centers = np.arange(c0, c1 + 1)
+        # Line k (to the right for k=+1) sits at left offset o - k*w.
+        support = np.stack([hist[:, centers - k * tooth] for k in self.TEETH], axis=-1)
+        score = np.sqrt(support).sum(axis=-1)
+        best = np.unravel_index(int(np.argmax(score)), score.shape)
+        o = lo + (centers[best[1]] + 1.5) * bin_m
+        return (np.array([o, PS[best[0]], KA[best[0]]]), float(score[best]),
+                support[best].astype(int).tolist())
+
+    # ---- robust Gauss-Newton refinement ------------------------------------
+    def residual(self, model, X, Y, k):
+        return self.left_offset(X, Y, model[1], model[2]) - (model[0] - k * self.w)
+
+    def refine(self, model, X, Y, tolerances=(0.45, 0.3, 0.22, 0.18), free=(0, 1, 2)):
+        """Robust Gauss-Newton on the parameters listed in ``free``."""
+        m = np.asarray(model, np.float64).copy()
+        free = list(free)
+        info = None
+        for tol in tolerances:
+            s = self.left_offset(X, Y, m[1], m[2])
+            k = np.rint((m[0] - s) / self.w)
+            inl = (np.abs(k) <= 1) & (np.abs(s - (m[0] - k * self.w)) < tol)
+            if np.count_nonzero(inl) < 30:
+                return None, None
+            Xi, Yi, ki = X[inl], Y[inl], k[inl]
+            counts = {t: int(np.count_nonzero(ki == t)) for t in self.TEETH}
+            weight = np.array([1.0 / np.sqrt(counts[int(t)]) for t in ki])
+            r = self.residual(m, Xi, Yi, ki)
+            steps = (1e-3, 1e-4, 1e-5)
+            J = np.empty((len(Xi), len(free)))
+            for c, j in enumerate(free):
+                d = np.zeros(3)
+                d[j] = steps[j]
+                J[:, c] = (self.residual(m + d, Xi, Yi, ki) - r) / steps[j]
+            Jw, rw = J * weight[:, None], r * weight
+            # Levenberg damping keeps short/occluded spans from bending wildly.
+            reg = np.diag(np.array([0.0, 2.0, 4.0e4])[free]) * weight.sum() * 1e-3
+            try:
+                step = np.linalg.solve(Jw.T @ Jw + reg, -(Jw.T @ rw))
+            except np.linalg.LinAlgError:
+                return None, None
+            m[free] = m[free] + step
+            spans = {}
+            for t in self.TEETH:
+                ys = Yi[ki == t]
+                spans[t] = float(ys.max() - ys.min()) if len(ys) > 5 else 0.0
+            info = dict(inliers=int(len(Xi)), counts=counts, spans=spans,
+                        rms=float(np.sqrt(np.mean(r * r))))
+        return m, info
+
+
+class RoadModelFilter:
+    """Kalman filter for (divider offset, heading, curvature)."""
+
+    def __init__(self):
+        self.Q = np.diag([0.08 ** 2, 0.02 ** 2, 0.002 ** 2])
+        self.R = np.diag([0.05 ** 2, 0.01 ** 2, 0.0015 ** 2])
+        self.reset()
+
+    def reset(self):
+        self.x = None
+        self.P = None
+
+    def predict(self):
+        if self.x is not None:
+            self.P = self.P + self.Q
+        return None if self.x is None else self.x.copy()
+
+    def update(self, z, quality=1.0):
+        z = np.asarray(z, np.float64)
+        if self.x is None:
+            self.x, self.P = z.copy(), self.R.copy()
+            return self.x.copy()
+        P = self.P + self.Q
+        R = self.R / max(quality, 0.1)
+        K = P @ np.linalg.inv(P + R)
+        self.x = self.x + K @ (z - self.x)
+        self.P = (np.eye(3) - K) @ P
+        return self.x.copy()
+
+
+# ==========================================================================
 # Unified Lane Perception Class
 # ==========================================================================
 class LanePerception:
-    """Stateful classical CV lane tracker and center-divider classifier."""
+    """Stateful classical CV lane tracker and center-divider classifier.
+
+    Lane geometry comes from :class:`RoadModel`: a comb Hough vote over the
+    three painted road lines followed by robust Gauss-Newton refinement and a
+    Kalman filter. Ego-lane boundaries are then selected from the tracked road
+    using the externally coordinated lane identity.
+    """
 
     def __init__(
         self,
@@ -507,34 +578,178 @@ class LanePerception:
         min_track_pixels=40,
         poly_margin=45,
         vote_window=7,
+        near_m=5.0,
+        max_predicted_frames=6,
     ):
         self.cal = calibration if calibration is not None else LaneCalibration()
         self.initial_lane = initial_lane
         self.min_track_pixels = int(min_track_pixels)
         self.poly_margin = int(poly_margin)
-        self.kf_left = PolyKalmanFilter()
-        self.kf_right = PolyKalmanFilter()
+        self.near_m = float(near_m)
+        self.max_predicted_frames = int(max_predicted_frames)
+        self.model_filter = RoadModelFilter()
         self.divider_clf = DividerClassifier(vote_window=vote_window)
         self.reset()
 
     def reset(self):
-        self.kf_left.reset()
-        self.kf_right.reset()
+        self.model_filter.reset()
         self.divider_clf.reset()
+        self.road_model = None
         self.prev_left = None
         self.prev_right = None
         self.current_lane = self.initial_lane
         self.lost_frames = 0
+        self.last_fit = {}
+        self.last_profile = (None, None)
+        self.line_polys = None
 
     def set_current_lane(self, lane_name):
-        """Allow external lane-change coordination ('RIGHT' or 'LEFT')."""
-        if lane_name in ("RIGHT", "LEFT"):
-            if lane_name != self.current_lane:
-                self.current_lane = lane_name
-                self.divider_clf.reset()
+        """Allow external lane-change coordination ('RIGHT' or 'LEFT').
 
-    def process(self, bev_enhanced, valid_mask=None, current_lane=None):
-        """Run B1 + B2 + B3 on BGR bev_enhanced and return a LaneResult."""
+        The road model is lane-agnostic, so a lane transfer only changes which
+        two road lines bound the ego lane; tracking continuity is preserved.
+        """
+        if lane_name in ("RIGHT", "LEFT") and lane_name != self.current_lane:
+            self.current_lane = lane_name
+            self.divider_clf.reset()
+            if self.road_model is not None:
+                geo = self._geometry(self.cal)
+                # Identity decides which visible line is the divider: it lies
+                # left of a RIGHT-lane car and right of a LEFT-lane car. If the
+                # tracked divider is on the wrong side, re-index by one lane.
+                x_near = float(geo.lateral(self.road_model, 0, np.array([geo.near_m]))[0])
+                shift = (-geo.w if lane_name == "LEFT" and x_near < 0 else
+                         geo.w if lane_name == "RIGHT" and x_near > 0 else 0.0)
+                if shift:
+                    self.road_model = self.road_model + np.array([shift, 0.0, 0.0])
+                    if self.model_filter.x is not None:
+                        self.model_filter.x = self.model_filter.x + np.array([shift, 0.0, 0.0])
+                self._publish_polys(geo)
+
+    def ego_center_lateral(self, forward_m):
+        """Metric lateral (positive right) of the ego-lane centre ``forward_m``
+        metres ahead of the camera, from the arc model (None if lost).
+
+        Accurate inside the BEV range (the 10 m steering lookahead). Values
+        extrapolated behind the BEV, e.g. at the vehicle body, are less
+        reliable where a straight meets a bend (one arc cannot fit both).
+        """
+        model = self.road_model
+        if model is None:
+            return None
+        geo = self._geometry(self.cal)
+        Y = np.array([float(forward_m)])
+        kl, kr = self.ego_teeth()
+        return float(0.5 * (geo.lateral(model, kl, Y)[0] + geo.lateral(model, kr, Y)[0]))
+
+    def divider_profile(self, mask, visible, step_m=0.25, max_ahead_m=10.0):
+        """1-D divider observation along the road for odometry integration.
+
+        Returns (sigma_m, values) where sigma is arc length from the camera
+        ground point and values are 1 (paint), 0 (visible asphalt gap) or -1
+        (not observable: occluded, outside the view). Only the reliable near
+        field (<= ``max_ahead_m`` beyond the BEV near plane) is reported.
+        """
+        if self.road_model is None:
+            return None, None
+        geo = self._geometry(self.cal)
+        H, W = mask.shape
+        o, psi, kappa = self.road_model
+        sigma = np.arange(geo.near_m, geo.near_m + max_ahead_m, step_m)
+        X, Y = geo.line_points(self.road_model, 0, sigma)
+        heading = psi - kappa * sigma
+        offsets = np.linspace(-0.3, 0.3, 7)
+        Xs = X[:, None] + offsets[None, :] * np.cos(heading)[:, None]
+        Ys = Y[:, None] - offsets[None, :] * np.sin(heading)[:, None]
+        u, v = geo.to_pixels(Xs, Ys)
+        u, v = np.rint(u).astype(np.int64), np.rint(v).astype(np.int64)
+        inside = (u >= 0) & (u < W) & (v >= 0) & (v < H)
+        uc, vc = np.clip(u, 0, W - 1), np.clip(v, 0, H - 1)
+        paint = (mask[vc, uc] & inside).any(axis=1)
+        seen = ((visible[vc, uc] > 0) & inside).mean(axis=1) >= 0.7
+        values = np.where(paint, 1, np.where(seen, 0, -1)).astype(np.int8)
+        return sigma, values
+
+    def ego_teeth(self):
+        return (0, 1) if self.current_lane == "RIGHT" else (-1, 0)
+
+    def _geometry(self, cal):
+        return RoadModel(cal, near_m=self.near_m)
+
+    def _publish_polys(self, geo):
+        # All three road lines (inner -1, divider 0, outer +1) in BEV pixels.
+        # The adjacent lane must come from these, not from shifting an ego
+        # boundary sideways: on a bend a horizontal shift drifts into the
+        # other lane in the far field.
+        self.line_polys = {k: geo.line_poly_px(self.road_model, k) for k in RoadModel.TEETH}
+        kl, kr = self.ego_teeth()
+        self.prev_left = self.line_polys[kl]
+        self.prev_right = self.line_polys[kr]
+
+    def _continuous(self, geo, model, prior, near_tol=0.6, far_tol=1.0):
+        """Geometric continuity of the divider near the car (not raw params).
+
+        Different (heading, curvature) pairs can describe the same visible
+        road, e.g. where a bend meets a straight, so continuity is judged on
+        the divider position at the near and middle BEV distances.
+        """
+        Y = np.array([geo.near_m, geo.near_m + 6.0])
+        a = geo.lateral(model, 0, Y)
+        b = geo.lateral(prior, 0, Y)
+        return abs(a[0] - b[0]) < near_tol and abs(a[1] - b[1]) < far_tol
+
+    def _sane(self, model, info):
+        good_lines = sum(span >= 3.0 for span in info["spans"].values())
+        info["good_lines"] = good_lines
+        return (info["inliers"] >= max(40, self.min_track_pixels) and good_lines > 0
+                and info["rms"] <= 0.14 and abs(model[2]) <= 0.09 and abs(model[1]) <= 0.8)
+
+    def _global(self, geo, X, Y, lo, hi):
+        coarse = geo.comb_search(X, Y, np.linspace(-0.6, 0.6, 41), np.linspace(-0.07, 0.07, 19),
+                                 lo, hi, bin_m=0.12)
+        if coarse is None:
+            return None, None
+        m0 = coarse[0]
+        found = geo.comb_search(X, Y, m0[1] + np.linspace(-0.03, 0.03, 7),
+                                m0[2] + np.linspace(-0.006, 0.006, 7), lo, hi)
+        if found is None:
+            return None, None
+        return geo.refine(found[0], X, Y)
+
+    def _measure(self, geo, X, Y):
+        """Return (model, info, mode) from the current frame or (None, info, mode)."""
+        prior = self.road_model
+        info = None
+        if prior is not None:
+            psis = prior[1] + np.linspace(-0.06, 0.06, 9)
+            kappas = prior[2] + np.linspace(-0.008, 0.008, 9)
+            found = geo.comb_search(X, Y, psis, kappas, prior[0] - 0.7, prior[0] + 0.7)
+            if found is not None and found[1] > 0:
+                model, info = geo.refine(found[0], X, Y)
+                if model is not None and self._sane(model, info) and self._continuous(geo, model, prior):
+                    return model, info, "poly"
+            # Local tracking failed: re-search all headings/curvatures, but
+            # keep the tracked lane position so identity cannot jump a lane.
+            model, info2 = self._global(geo, X, Y, prior[0] - 1.2, prior[0] + 1.2)
+            info = info2 or info
+            if model is not None and self._sane(model, info2) and self._continuous(geo, model, prior, 0.8, 1.6):
+                return model, info2, "sliding_window"
+            return None, info, "poly"
+        side = 1.0 if self.current_lane == "RIGHT" else -1.0
+        lo, hi = sorted((side * 0.3, side * (geo.w - 0.2)))
+        model, info = self._global(geo, X, Y, lo, hi)
+        if model is None or not self._sane(model, info):
+            return None, info, "sliding_window"
+        return model, info, "sliding_window"
+
+    def process(self, bev_enhanced, valid_mask=None, current_lane=None, exclude_mask=None,
+                paint_mask=None):
+        """Run B1 + B2 + B3 on BGR bev_enhanced and return a LaneResult.
+
+        ``exclude_mask`` marks BEV pixels that are not visible road (vehicle
+        occlusion, zebra paint). They neither vote for lane geometry nor count
+        as divider gaps.
+        """
         if current_lane is not None:
             self.set_current_lane(current_lane)
 
@@ -549,95 +764,81 @@ class LanePerception:
             )
         else:
             cal = self.cal
+        geo = self._geometry(cal)
 
-        # B1: Gap-preserving binary lane mask
-        mask = segment_lanes(bev_enhanced, valid_mask=valid_mask)
+        # B1: Gap-preserving binary lane mask (occluders removed)
+        mask = (segment_lanes(bev_enhanced, valid_mask=valid_mask) if paint_mask is None
+                else paint_mask.copy())
+        if exclude_mask is not None:
+            mask &= ~exclude_mask.astype(bool)
         yy, xx = np.nonzero(mask)
+        if len(xx) > 2500:
+            pick = np.linspace(0, len(xx) - 1, 2500).astype(np.int64)
+            yy, xx = yy[pick], xx[pick]
+        X, Y = geo.to_metric(xx, yy)
 
-        # B2: Search-around-previous-poly with automatic Sliding Window fallback
-        tracking_mode = "sliding_window"
-        lx = ly = rx = ry = np.array([], dtype=np.int64)
-        cL = cR = None
-
-        if self.prev_left is not None and self.prev_right is not None and len(xx) > 0:
-            lx_p, ly_p, rx_p, ry_p = _search_around_poly(
-                xx, yy, self.prev_left, self.prev_right, margin=self.poly_margin
-            )
-            if len(lx_p) >= self.min_track_pixels and len(rx_p) >= self.min_track_pixels:
-                cL_p = fit_poly(lx_p, ly_p)
-                cR_p = fit_poly(rx_p, ry_p)
-                if _poly_pair_sane(cL_p, cR_p, H, cal.lane_width_px):
-                    lx, ly, rx, ry = lx_p, ly_p, rx_p, ry_p
-                    cL, cR = cL_p, cR_p
-                    tracking_mode = "poly"
-            elif len(lx_p) >= self.min_track_pixels or len(rx_p) >= self.min_track_pixels:
-                # Keep the observed boundary's temporal identity when the other
-                # is occluded. Restarting sliding windows around image center
-                # can relabel the outer border as the divider during a turn.
-                if len(lx_p) >= self.min_track_pixels:
-                    cL = fit_poly(lx_p, ly_p)
-                    lx, ly = lx_p, ly_p
-                else:
-                    cR = fit_poly(rx_p, ry_p)
-                    rx, ry = rx_p, ry_p
-                if cL is not None or cR is not None:
-                    tracking_mode = "single_fallback"
-
-        if tracking_mode == "sliding_window":
-            lx, ly, rx, ry = _sliding_window_search(mask, cal.lane_width_px)
-            cL = fit_poly(lx, ly)
-            cR = fit_poly(rx, ry)
-            if cL is not None and cR is not None and not _poly_pair_sane(cL, cR, H, cal.lane_width_px):
-                # Keep whichever side has stronger pixel support and let single-boundary fallback recover
-                if len(lx) >= len(rx):
-                    cR = None
-                else:
-                    cL = None
-
-        # Single-boundary fallback synthesis
-        shift = np.array([0.0, 0.0, cal.lane_width_px], dtype=np.float64)
-        if cL is not None and cR is None:
-            cR = cL + shift
-            tracking_mode = "single_fallback"
-        elif cR is not None and cL is None:
-            cL = cR - shift
-            tracking_mode = "single_fallback"
-
-        # Kalman filter smoothing
-        if cL is not None and cR is not None:
+        # B2: comb vote + robust refinement + Kalman filter
+        measurement, info, mode = self._measure(geo, X, Y)
+        self.last_fit = info or {}
+        if measurement is not None:
+            quality = min(1.0, info["inliers"] / 300.0) * (0.6 + 0.2 * info["good_lines"])
+            if mode == "sliding_window":
+                # A re-search may switch between equivalent (heading,
+                # curvature) descriptions; never average across them.
+                self.model_filter.reset()
+            self.road_model = self.model_filter.update(measurement, quality)
             self.lost_frames = 0
-            filt_l = self.kf_left.update(cL)
-            filt_r = self.kf_right.update(cR)
-            self.prev_left = filt_l
-            self.prev_right = filt_r
+            # A fit supported by one painted line is a structural fallback.
+            tracking_mode = "single_fallback" if info["good_lines"] < 2 else mode
         else:
             self.lost_frames += 1
-            if self.lost_frames <= 5 and self.prev_left is not None and self.prev_right is not None:
-                filt_l = self.kf_left.update(None)
-                filt_r = self.kf_right.update(None)
+            if self.road_model is not None and self.lost_frames <= self.max_predicted_frames:
+                self.road_model = self.model_filter.predict()
                 tracking_mode = "single_fallback"
             else:
-                self.prev_left = None
-                self.prev_right = None
-                self.kf_left.reset()
-                self.kf_right.reset()
-                filt_l = None
-                filt_r = None
+                self.model_filter.reset()
+                self.road_model = None
                 tracking_mode = "lost"
 
-        if filt_l is not None and filt_r is not None:
-            offset_m, radius_m = compute_geometry(filt_l, filt_r, cal)
-            left_out = [float(v) for v in filt_l]
-            right_out = [float(v) for v in filt_r]
+        if self.road_model is not None:
+            self._publish_polys(geo)
+            left_out = [float(v) for v in self.prev_left]
+            right_out = [float(v) for v in self.prev_right]
+            offset_m, radius_m = compute_geometry(self.prev_left, self.prev_right, cal)
+            kappa = abs(float(self.road_model[2]))
+            radius_m = 10000.0 if kappa < 1e-4 else min(10000.0, 1.0 / kappa)
+            divider_poly = geo.line_poly_px(self.road_model, 0)
+            # Ego boundary inlier pixels (debug overlays / HUD only)
+            s = geo.left_offset(X, Y, self.road_model[1], self.road_model[2])
+            kk = np.rint((self.road_model[0] - s) / geo.w)
+            near = np.abs(s - (self.road_model[0] - kk * geo.w)) < 0.25
+            kl, kr = self.ego_teeth()
+            lsel, rsel = near & (kk == kl), near & (kk == kr)
+            left_pixels, right_pixels = (xx[lsel], yy[lsel]), (xx[rsel], yy[rsel])
         else:
+            self.prev_left = self.prev_right = None
+            self.line_polys = None
+            left_out = right_out = divider_poly = None
             offset_m, radius_m = 0.0, 10000.0
-            left_out, right_out = None, None
+            empty = np.array([], dtype=np.int64)
+            left_pixels = right_pixels = (empty, empty)
 
-        # B3: Strict center-divider sampling (left boundary in RIGHT lane, right boundary in LEFT lane)
-        divider_poly = filt_l if self.current_lane == "RIGHT" else filt_r
+        # B3: Strict center-divider sampling on visible (non-occluded) rows only
+        clf_valid = valid_mask
+        if exclude_mask is not None:
+            base = (np.full((H, W), 255, np.uint8) if valid_mask is None
+                    else (valid_mask > 0).astype(np.uint8) * 255)
+            hidden = cv2.dilate(exclude_mask.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            base[hidden] = 0
+            clf_valid = base
         divider_type, divider_metrics = self.divider_clf.update(
-            mask, divider_poly, valid_mask=valid_mask
+            mask, divider_poly, valid_mask=clf_valid
         )
+        visible = (np.full((H, W), 255, np.uint8) if clf_valid is None else clf_valid)
+        self.last_profile = self.divider_profile(mask, visible) if self.road_model is not None else (None, None)
+        divider_metrics["road_model"] = (None if self.road_model is None else
+                                         [round(float(v), 5) for v in self.road_model])
+        divider_metrics["geometry_predicted"] = bool(self.road_model is not None and self.lost_frames > 0)
 
         return LaneResult(
             left_poly=left_out,
@@ -647,8 +848,8 @@ class LanePerception:
             divider_type=divider_type,
             current_lane=self.current_lane,
             binary_mask=mask,
-            left_pixels=(lx, ly),
-            right_pixels=(rx, ry),
+            left_pixels=left_pixels,
+            right_pixels=right_pixels,
             tracking_mode=tracking_mode,
             divider_metrics=divider_metrics,
         )

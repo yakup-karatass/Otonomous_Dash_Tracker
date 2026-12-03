@@ -4,7 +4,7 @@
 
 The project uses **Gazebo Sim Harmonic 8.11 / Ogre2**, not Gazebo Classic. The
 vehicle is the Ackermann `dashbot` in `src/dash_lane_tracker/worlds/oval_world.sdf`.
-The latest merged Mehmet baseline is `64be15b`, including its 640x360 windshield
+The latest merged Mehmet baseline is `88f14a3`, including its 640x360 windshield
 camera, 15 Hz sensor, 250 Hz physics, updated crosswalk tracking and presentation
 speeds. The Qt weather GUI is retained when resolving the OpenCV layout conflict.
 `start.sh` and `oval.launch.py` remain the only normal startup path.
@@ -73,26 +73,33 @@ confirmation before committing a mode. Versioned state messages prevent old
 updates from overwriting a newer GUI mode. Only read-only status requests are
 retried automatically; mode toggles are never blindly repeated.
 
-Fog is a full-scene Ogre2 compositor pass attached to **every renderer camera**,
-including the viewport and the vehicle sensor. It uses homogeneous exponential
-transmission `exp(-0.025 * distance)` and a gray-blue fog color. Distance comes
-from each camera's world-space rays intersecting the flat road plane: exact for
-the road, approximate for elevated geometry. It is not volumetric light-scattering
-or a general 3D depth-fog implementation. The haze is global, not a local object
-or an image effect inserted after the sensor/perception bridge.
+Fog is a full-scene Ogre2 compositor pass attached to viewport and vehicle RGB
+cameras. A native D32 depth scene pass measures opaque surfaces, including
+vehicle bodies and roofs. The shader reconstructs camera-forward depth from
+its projection coefficients, converts to ray distance and uses exponential
+transmission `exp(-0.025 * distance)` with a gray-blue fog color. This replaces
+the old ground-plane ray approximation that over-fogged elevated objects.
+Transparent materials without depth writes inherit the depth behind them.
+It is homogeneous depth fog, not volumetric multiple scattering.
 
-Night sets ambient RGB to `(0.08, 0.09, 0.13)`, background to
-`(0.012, 0.018, 0.035)`, and sun intensity to 0.025 of its unit daytime setting.
-The two warm spotlights are attached to `base_link` ahead of the bumper, with a
-50 m attenuation range. Their intensity is 8 at night and 0 in Day/Foggy. Day
-restores the original scene ambient/background and sun intensity captured by
-each renderer. Fog is zero in both Day and Night.
+Night sets ambient RGB to `(0.14, 0.16, 0.20)`, background to
+`(0.012, 0.018, 0.035)`, and sun intensity to 0.025 of its daytime setting.
+The two neutral LED-like spotlights `(0.95,0.97,1)` are attached at the front
+bumper with a 50 m attenuation range. Intensity is 1.5 at Night and 0 in
+Day/Foggy. The previous intensity 8 clipped road/car color after Mehmet's wider
+headlight beams. Day restores the original scene ambient/background and sun.
 
-Latest merge validation also exposed first-frame zebra contamination and loss
-of single-boundary identity during turns. Crosswalk paint is now excluded before
-fitting the current frame; a lone tracked boundary retains its previous identity.
-The closed-loop crosswalk approach and native late-run captures are checked in
-`reports/MEHMET_MERGE_VERIFICATION.md` at the repository root.
+The existing versioned `/environment/state` topic is bridged to ROS. The node
+brakes and acquires four fresh frames after a mode change, clearing old dash
+permission while preserving FSM state, maneuver progress and lane geometry.
+Missing lead detections cause braking, never a blind return to cruising; a
+briefly lost lead keeps its remembered gap for 2 s in every state.
+Overtake authorization uses an odometry-integrated divider tape: the divider
+from behind the rear bumper to the near field ahead must have been observed and
+contain no paint run longer than a dash. Cells hidden by the red car are
+unknown, never gaps. See [weather fix verification](../../reports/WEATHER_FIX_VERIFICATION.md)
+for the Night/Foggy perception fixes and measured results, and the earlier
+[weather safety verification](../../reports/WEATHER_SAFETY_VERIFICATION.md).
 
 The first real night test found that a headlight pool could resemble a vehicle.
 The bumper check now requires straight-edge evidence while allowing tilted

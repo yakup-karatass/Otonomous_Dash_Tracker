@@ -1,0 +1,11 @@
+FOLLOW_SLOW_VEHICLE 
+Weather: night course: 26.12722731974562
+Weather: fog course: 36.04549536668226
+Completed: False error: Vehicle centers too close: {'mode': 1, 'paused': False, 'sim_time_ns': 235628000000, 'position': [-2.366077853230365, -25.9721583926239, 0.03999994777704641], 'rotation': [-2.329175911285944e-09, -2.8837867134590472e-08, 0.004166906970667656], 'lead_position': [-6.2762781415404305, -26, 0], 'cameras': 1, 'headlights': 2}
+Traceback (most recent call last):
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 167, in <module>
+    main()
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 117, in main
+    assert separation > 4.1, 'Vehicle centers too close: '+str(world)
+           ^^^^^^^^^^^^^^^^
+AssertionError: Vehicle centers too close: {'mode': 1, 'paused': False, 'sim_time_ns': 235628000000, 'position': [-2.366077853230365, -25.9721583926239, 0.03999994777704641], 'rotation': [-2.329175911285944e-09, -2.8837867134590472e-08, 0.004166906970667656], 'lead_position': [-6.2762781415404305, -26, 0], 'cameras': 1, 'headlights': 2}

@@ -74,8 +74,8 @@
         </visual>
         <light name="headlight_left" type="spot">
           <pose>2.02 0.58 0.08 0 0 0</pose>
-          <diffuse>1 .95 .8 1</diffuse>
-          <specular>1 .95 .8 1</specular>
+          <diffuse>0.95 0.97 1 1</diffuse>
+          <specular>0.95 0.97 1 1</specular>
           <intensity>0</intensity>
           <cast_shadows>false</cast_shadows>
           <direction>1 0 -0.22</direction>
@@ -93,8 +93,8 @@
         </light>
         <light name="headlight_right" type="spot">
           <pose>2.02 -0.58 0.08 0 0 0</pose>
-          <diffuse>1 .95 .8 1</diffuse>
-          <specular>1 .95 .8 1</specular>
+          <diffuse>0.95 0.97 1 1</diffuse>
+          <specular>0.95 0.97 1 1</specular>
           <intensity>0</intensity>
           <cast_shadows>false</cast_shadows>
           <direction>1 0 -0.22</direction>

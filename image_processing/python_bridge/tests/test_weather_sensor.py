@@ -70,3 +70,85 @@ class WeatherSensorTests(unittest.TestCase):
         self.assertLess(center, 160)
         self.assertAlmostEqual(np.polyval(result.right_poly, 359) -
                                np.polyval(result.left_poly, 359), 320, delta=10)
+
+    def test_fog_frame_keeps_visible_lead_vehicle(self):
+        root=Path(__file__).resolve().parents[3]
+        cal=BevCalibration(**json.loads((root/'image_processing/gazebo_ws/src/dash_lane_tracker/config/closed_course_wide.json').read_text()))
+        frame=cv2.imread(str(Path(__file__).with_name('fog_lead_fixture.png')))
+        processed=BevPreprocessor(cal).process(frame)
+        pipe=PerceptionPipeline(lane_width_px=cal.lane_width_px,xm_per_pix=cal.xm_per_pix,ym_per_pix=cal.ym_per_pix)
+        state=pipe.process(processed,valid_mask=processed['valid_mask'])
+        self.assertTrue(state['lead_vehicle_detected'])
+        self.assertGreater(state['lead_vehicle_dist_m'],2)
+        self.assertEqual(state['debug_overlays']['lead_vehicle_method'],'camera_red_width')
+        self.assertFalse(state['cone_detected'])
+        self.assertEqual(state['divider_type'],'SOLID')
+
+    def test_enhanced_orange_highlight_does_not_create_raw_cone(self):
+        import numpy as np
+        raw=np.full((360,640,3),65,np.uint8)
+        raw[:,155:165]=240;raw[:,475:485]=240
+        enhanced=raw.copy();cv2.circle(enhanced,(320,200),18,(15,120,245),-1)
+        state=PerceptionPipeline().process({'bev_raw':raw,'bev_enhanced':enhanced})
+        self.assertFalse(state['cone_detected'])
+        state=PerceptionPipeline().process({'bev_raw':enhanced,'bev_enhanced':enhanced})
+        self.assertTrue(state['cone_detected'])
+
+    def test_near_solid_divider_blocks_far_future_dashes_and_unknown_revokes(self):
+        import numpy as np
+        from lane_perception import DividerClassifier
+        mask=np.zeros((360,640),bool)
+        for y in range(0,240,90):mask[y:y+40,157:164]=True
+        mask[240:,157:164]=True
+        classifier=DividerClassifier()
+        for _ in range(10):label,_=classifier.update(mask,[0,0,160])
+        self.assertEqual(label,'SOLID')
+        mask[:]=False
+        for y in range(0,360,90):mask[y:y+40,157:164]=True
+        for _ in range(10):label,_=classifier.update(mask,[0,0,160])
+        self.assertEqual(label,'DASHED')
+        label,_=classifier.update(np.zeros_like(mask),[0,0,160])
+        self.assertEqual(label,'SOLID')
+
+    def test_camera_lead_width_and_turn_geometry_do_not_use_bev_body_stretch(self):
+        import numpy as np
+        from obstacle_perception import ObstaclePerception
+        detector=ObstaclePerception()
+        camera=np.full((360,640,3),65,np.uint8)
+        camera[190:218,300:340]=(30,40,180)
+        found,distance,_=detector.detect_camera_lead(camera,(360,640,3),[0,0,160],[0,0,480])
+        self.assertTrue(found)
+        focal=640/(2*np.tan(1.5/2))
+        # Ground-plane range from the painted body's bottom edge (row 218).
+        self.assertAlmostEqual(distance,(1.76-.665)*focal/(218-180)-5)
+        # Independent of how the car is turned on a bend.
+        _,turned,_=detector.detect_camera_lead(camera,(360,640,3),[0,.3,100],[0,.3,420])
+        self.assertAlmostEqual(turned,distance)
+
+    def test_destination_vehicle_is_blocking_even_if_warped_bev_is_empty(self):
+        import numpy as np
+        from lane_change_support import destination_clearance
+        from obstacle_perception import ObstaclePerception
+        bev=np.full((360,640,3),65,np.uint8)
+        camera=bev.copy();camera[190:218,300:340]=(30,40,180)
+        valid=np.full((360,640),255,np.uint8)
+        clear,blocked=destination_clearance(bev,valid,[0,0,160],[0,0,480],ObstaclePerception(),camera_frame=camera)
+        self.assertFalse(clear)
+        self.assertTrue(blocked)
+
+    def test_recorded_fog_cone_is_detected_before_near_blind_zone(self):
+        root=Path(__file__).resolve().parents[3]
+        cal=BevCalibration(**json.loads((root/'image_processing/gazebo_ws/src/dash_lane_tracker/config/closed_course_wide.json').read_text()))
+        frame=cv2.imread(str(Path(__file__).with_name('fog_cone_fixture.png')))
+        data=BevPreprocessor(cal).process(frame)
+        state=PerceptionPipeline(initial_lane='LEFT',lane_width_px=cal.lane_width_px,xm_per_pix=cal.xm_per_pix,ym_per_pix=cal.ym_per_pix).process(data,valid_mask=data['valid_mask'])
+        self.assertTrue(state['cone_detected'])
+        self.assertGreater(state['cone_dist_m'],5)
+        self.assertLess(state['cone_dist_m'],18)
+
+    def test_desaturated_fog_orange_is_not_lane_paint(self):
+        import numpy as np
+        from lane_perception import segment_lanes
+        image=np.full((360,640,3),65,np.uint8)
+        cv2.circle(image,(320,190),18,(150,175,210),-1)
+        self.assertEqual(int(segment_lanes(image)[169:212,299:342].sum()),0)

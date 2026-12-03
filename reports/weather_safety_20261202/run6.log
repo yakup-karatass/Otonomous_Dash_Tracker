@@ -1,0 +1,19 @@
+START_LAUNCH 
+LANE_KEEP_DASHED 
+LANE_KEEP_SOLID 
+FOLLOW_SLOW_VEHICLE 
+Weather: night course: 24.503200781763162
+Weather: fog course: 36.930604049153175
+OVERTAKE_LANE_CHANGE 
+CRUISE_ADJACENT_LANE 
+Weather: night course: 115.16626705075612
+AVOID_CONE_LANE_CHANGE 
+FINAL_APPROACH 
+Completed: False error: Vehicle footprints overlap: {'mode': 2, 'paused': False, 'sim_time_ns': 114796000000, 'position': [23.293332623806347, 25.450413787632144, 0.040000104971077866], 'rotation': [-3.700085105752058e-08, 3.935303911154368e-08, 2.8983805725720533], 'lead_position': [19.16683907077075, 26, 0], 'lead_yaw': 3.141592653589793, 'cameras': 1, 'headlights': 2}
+Traceback (most recent call last):
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 192, in <module>
+    main()
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 142, in main
+    assert vehicle_footprints_separated(world), 'Vehicle footprints overlap: '+str(world)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Vehicle footprints overlap: {'mode': 2, 'paused': False, 'sim_time_ns': 114796000000, 'position': [23.293332623806347, 25.450413787632144, 0.040000104971077866], 'rotation': [-3.700085105752058e-08, 3.935303911154368e-08, 2.8983805725720533], 'lead_position': [19.16683907077075, 26, 0], 'lead_yaw': 3.141592653589793, 'cameras': 1, 'headlights': 2}

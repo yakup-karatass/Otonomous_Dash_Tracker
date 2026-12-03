@@ -172,7 +172,7 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
 
     x_cursor = _draw_pill(view, 12, 13, divider, div_bg, scale=0.46)
 
-    cte_cm = float(perception.get('lane_center_offset_m', 0.0)) * 100.0
+    cte_cm = float(perception.get('lane_body_offset_m',perception.get('lane_center_offset_m', 0.0))) * 100.0
     radius_m = float(perception.get('curvature_radius_m', 0.0))
     metrics_txt = f'SPD {speed:.2f} m/s   |   CTE {cte_cm:+.1f} cm   |   R {radius_m:.0f} m   |   {fps:.1f} FPS'
     cv2.putText(view, metrics_txt, (x_cursor + 18, 33), FONT_BODY, 0.52,
@@ -213,10 +213,15 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
     lead_d = perception.get('lead_vehicle_dist_m')
     cw_d = perception.get('crosswalk_dist_m')
 
+    destination_blocked=perception.get('destination_blocked',False)
+    lead_missing=getattr(command,'state','')=='FOLLOW_SLOW_VEHICLE' and not perception.get('lead_vehicle_detected')
+    lead_label=(f"{perception.get('destination_lane','DEST')}: Occupied / yielding" if destination_blocked else
+                f'LEAD:  {lead_d:.1f} m' if perception.get('lead_vehicle_detected') and lead_d is not None else
+                'LEAD:  Unknown / braking' if lead_missing else 'LEAD:  Clear')
+    lead_color=(0,210,255) if destination_blocked or lead_missing else ((90,110,255) if perception.get('lead_vehicle_detected') else (165,235,175))
     rows = [
         (f'LANE:  {cur_lane} -> {tgt_lane}', (255, 255, 255)),
-        (f'LEAD:  {lead_d:.1f} m' if perception.get('lead_vehicle_detected') and lead_d is not None else 'LEAD:  Clear',
-         (90, 110, 255) if perception.get('lead_vehicle_detected') else (165, 235, 175)),
+        (lead_label,lead_color),
         (f'CONE:  {cone_dist:.1f} m' if perception.get('cone_detected') and cone_dist is not None else 'CONE:  Clear',
          (0, 165, 255) if perception.get('cone_detected') else (165, 235, 175)),
         (f'XWALK: {cw_d:.1f} m' if perception.get('crosswalk_detected') and cw_d is not None else 'XWALK: Clear',

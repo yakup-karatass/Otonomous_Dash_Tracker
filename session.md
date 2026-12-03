@@ -266,3 +266,51 @@ road-departure check passed. It processed 1,670 valid frames in 325.84 wall seco
 The final verification report retains the earlier failure as well as the successful
 run, native approach frames, metrics and all 34-test regression output. No simulation
 is left running after verification.
+
+### Yakup — 2 December 2026: weather safety debugging and paused handover
+
+Worked from Mehmet baseline `88f14a3` on `yakup`. Added native scene-depth fog,
+revised Night exposure, raw-color cone checks and recorded Foggy fixtures,
+weather-aware ROS reacquisition, conservative following/divider permission,
+destination clearance and body-centering diagnostics. These changes remain
+uncommitted local work; no current-session delivery was pushed.
+
+The latest offline suite passes 50 tests. An earlier intermediate `run9` finished
+the mission, but the latest Night integration failed at 221.864 simulation
+seconds: the vehicle left the road during FINAL_APPROACH without reaching the
+final crosswalk stop. A previous continuous-Foggy run hit the cone; the newer
+recorded-frame fix passes offline, but its full Foggy rerun is pending.
+
+At Yakup's request, stopped all project simulation processes and created
+[handover.md](handover.md) with code changes, failed/passed evidence, known limits,
+remaining tasks and continuation commands. Docker showed no running containers
+and no matching native project simulation processes remained. Full project
+validation is incomplete; consult the handover before resuming.
+
+### Yakup — 2 December 2026 (later): Night / Foggy driving fixes
+
+Built a ground-truth camera dataset from the real renderer (3,276 frames, Day /
+Foggy / Night, teleported poses with the red car and cone) and an evaluator
+that scores the production pipeline against the known oval. It showed the old
+tracker losing the bends (up to 4.6 m lateral error, cone never in its ROI), the
+red car capturing the lane fit and hiding the divider, the zebra missed behind
+the car and at Night, and false "lead vehicles" on zebra paint.
+
+Replaced lane tracking with a three-line concentric-arc road model (comb Hough
+vote, Gauss-Newton, Kalman), added a camera-silhouette occlusion mask, a
+lane-aligned top-hat zebra detector, an odometry-integrated divider tape for
+overtaking legality, lead memory, a predicted-geometry speed cap, a monotonic
+crosswalk stop and a cone-blocked overtake abort. Dataset after
+the fixes: worst-sequence p95 lane error 0.15 m (was 4.6 m), cone 30/30, zebra
+24/24 in every weather including behind the red car, no false cones/crosswalks.
+
+One full Night mission failed on an intermediate version (late overtake met
+the cone and stopped astride the divider); it led to the divider tape and
+abort. All later full missions completed all nine states without collision,
+cone contact or road departure, including whole missions in continuous Night
+and continuous Fog. A heading-damping control experiment made straight-road
+following worse (0.6-0.8 m instead of <0.1 m) and was reverted; its runs are
+kept and labelled. 64 offline tests, the ROS callback check and 3/3 shutdown
+checks pass. Evidence: `reports/WEATHER_FIX_VERIFICATION.md` and
+`reports/weather_fix_20261202/`. The desktop GUI path was not re-run; changes
+are uncommitted.

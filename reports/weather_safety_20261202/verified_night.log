@@ -1,0 +1,19 @@
+START_LAUNCH 
+LANE_KEEP_DASHED 
+LANE_KEEP_SOLID 
+FOLLOW_SLOW_VEHICLE 
+Weather: night course: 24.776644719410854
+Weather: fog course: 37.13500107465771
+OVERTAKE_LANE_CHANGE 
+CRUISE_ADJACENT_LANE 
+Weather: night course: 113.688474299109
+AVOID_CONE_LANE_CHANGE 
+FINAL_APPROACH 
+Completed: False error: Road departure: {'mode': 2, 'paused': False, 'sim_time_ns': 221864000000, 'position': [-35.208391718255065, -28.080942989937654, 0.04000025254913664], 'rotation': [-7.783792165587792e-08, 4.7560778115340146e-08, -0.39998686999550914], 'lead_position': [-26.15867814154042, -26, 0], 'lead_yaw': 0, 'cameras': 1, 'headlights': 2}
+Traceback (most recent call last):
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 200, in <module>
+    main()
+  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 139, in main
+    assert deviation < 4.0, 'Road departure: '+str(world)
+           ^^^^^^^^^^^^^^^
+AssertionError: Road departure: {'mode': 2, 'paused': False, 'sim_time_ns': 221864000000, 'position': [-35.208391718255065, -28.080942989937654, 0.04000025254913664], 'rotation': [-7.783792165587792e-08, 4.7560778115340146e-08, -0.39998686999550914], 'lead_position': [-26.15867814154042, -26, 0], 'lead_yaw': 0, 'cameras': 1, 'headlights': 2}

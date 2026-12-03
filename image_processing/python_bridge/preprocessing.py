@@ -70,4 +70,5 @@ class BevPreprocessor:
         sharpened = np.clip(sharpened, 0, 255).astype(np.uint8)
         sharpened[self.valid_mask == 0] = 0
         return {'bev_raw': raw, 'bev_enhanced': sharpened,
-                'valid_mask': self.valid_mask.copy()}
+                'valid_mask': self.valid_mask.copy(), 'camera_bgr': frame_bgr,
+                'homography': self.M}

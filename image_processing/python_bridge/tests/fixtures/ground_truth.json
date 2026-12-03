@@ -1,0 +1,74 @@
+{
+ "night_final_clear_0060.png": {
+  "lane": "RIGHT",
+  "s": 300.0,
+  "lookahead_lateral_m": -1.7360741762343654,
+  "crosswalk_m": 6.416447372312405,
+  "cone_m": null,
+  "lead_m": null
+ },
+ "day_left_lane_cone_0110.png": {
+  "lane": "LEFT",
+  "s": 151.0,
+  "lookahead_lateral_m": -1.1783730557048822,
+  "crosswalk_m": null,
+  "cone_m": 12.26921426234711,
+  "lead_m": null
+ },
+ "fog_follow_solid_0085.png": {
+  "lane": "RIGHT",
+  "s": 54.5,
+  "lookahead_lateral_m": 0.04513381090685442,
+  "crosswalk_m": null,
+  "cone_m": null,
+  "lead_m": -1.7924693513970071
+ },
+ "night_lap_right_0180.png": {
+  "lane": "RIGHT",
+  "s": 108.0,
+  "lookahead_lateral_m": -2.647490944496829,
+  "crosswalk_m": null,
+  "cone_m": null,
+  "lead_m": null
+ },
+ "day_final_with_lead_0158.png": {
+  "lane": "RIGHT",
+  "s": 307.0,
+  "lookahead_lateral_m": -1.0533469455034348,
+  "crosswalk_m": -0.5835526276890164,
+  "cone_m": null,
+  "lead_m": -0.4491912146471817
+ },
+ "night_final_clear_0052.png": {
+  "lane": "RIGHT",
+  "s": 296.0,
+  "lookahead_lateral_m": -1.813075794761583,
+  "crosswalk_m": 10.416447372312518,
+  "cone_m": null,
+  "lead_m": null
+ },
+ "fog_left_lane_cone_0130.png": {
+  "lane": "LEFT",
+  "s": 161.0,
+  "lookahead_lateral_m": -0.1518587578761375,
+  "crosswalk_m": null,
+  "cone_m": 2.821745384938642,
+  "lead_m": null
+ },
+ "day_overtake_alongside_0004.png": {
+  "lane": "LEFT",
+  "s": 98.0,
+  "lookahead_lateral_m": null,
+  "crosswalk_m": null,
+  "cone_m": null,
+  "lead_m": null
+ },
+ "night_overtake_alongside_0004.png": {
+  "lane": "LEFT",
+  "s": 98.0,
+  "lookahead_lateral_m": null,
+  "crosswalk_m": null,
+  "cone_m": null,
+  "lead_m": null
+ }
+}
