@@ -220,6 +220,15 @@ class PerceptionPipeline:
         if tracker.line_polys is not None:
             debug_overlays['road_line_polys'] = {str(k): [float(v) for v in poly]
                                                  for k, poly in tracker.line_polys.items()}
+        if tracker.road_model is not None:
+            geo = tracker._geometry(tracker.cal)
+            kl, kr = tracker.ego_teeth()
+            arc_pts = geo.lane_arc_points_px(tracker.road_model, kl, kr)
+            if arc_pts is not None:
+                debug_overlays['lane_arc_points'] = {
+                    'left': arc_pts['left'].tolist(),
+                    'right': arc_pts['right'].tolist(),
+                }
         self.last_occlusion = occlusion
         # Non-vehicle structure for other detectors (e.g. the destination-lane
         # check): road paint, and the zebra region when one was found.

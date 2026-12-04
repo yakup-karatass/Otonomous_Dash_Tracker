@@ -100,19 +100,52 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
     raw, enhanced = preprocessed['bev_raw'], preprocessed['bev_enhanced']
     overlay = np.zeros_like(raw)
     enhanced_annotated = enhanced.copy()
+    h, w = camera_bgr.shape[:2]
 
-    # 1. Lane corridor & boundary curves (drawn on BEV overlay + Enhanced BEV panel)
+    # 1. Lane corridor & boundary curves (prefer exact RoadModel concentric arcs
+    #    over quadratic polynomials to eliminate curve misalignment and BEV-edge clipping)
     debug = perception.get('debug_overlays', {})
     left, right = perception.get('left_poly'), perception.get('right_poly')
-    if left is not None and right is not None:
-        # When a crosswalk is detected ahead, terminate the highlighted path cleanly
-        # at the crosswalk rather than projecting past the zebra stripes.
-        y_start = 0
-        cw_bbox = debug.get('crosswalk_bbox')
-        if perception.get('crosswalk_detected') and cw_bbox is not None and len(cw_bbox) == 4:
-            cw_bottom = int(cw_bbox[1]) + int(cw_bbox[3])
-            if 0 < cw_bottom < raw.shape[0] - 12:
-                y_start = cw_bottom
+    arc_pts = debug.get('lane_arc_points')
+    cam_lane_overlay = None
+
+    y_start = 0
+    cw_bbox = debug.get('crosswalk_bbox')
+    if perception.get('crosswalk_detected') and cw_bbox is not None and len(cw_bbox) == 4:
+        cw_bottom = int(cw_bbox[1]) + int(cw_bbox[3])
+        if 0 < cw_bottom < raw.shape[0] - 12:
+            y_start = cw_bottom
+
+    if arc_pts is not None and len(arc_pts.get('left', ())) >= 2 and len(arc_pts.get('right', ())) >= 2:
+        l_bev = np.asarray(arc_pts['left'], dtype=np.float32)
+        r_bev = np.asarray(arc_pts['right'], dtype=np.float32)
+        # Terminate cleanly at crosswalk if detected
+        if y_start > 0:
+            keep = (l_bev[:, 1] >= y_start) & (r_bev[:, 1] >= y_start)
+            l_bev, r_bev = l_bev[keep], r_bev[keep]
+        if len(l_bev) >= 2:
+            # Draw exact unclipped arc geometry on ENHANCED BEV (OpenCV clips cleanly to canvas)
+            bev_poly = np.vstack([l_bev, r_bev[::-1]]).astype(np.int32)
+            corridor_tint = enhanced_annotated.copy()
+            cv2.fillPoly(corridor_tint, [bev_poly], (40, 150, 60))
+            enhanced_annotated = cv2.addWeighted(enhanced_annotated, 0.78, corridor_tint, 0.22, 0)
+            for curve_f in (l_bev, r_bev):
+                cv2.polylines(enhanced_annotated, [curve_f.astype(np.int32)], False, (255, 235, 90), 3, cv2.LINE_AA)
+
+            # Project exact unclipped BEV arcs directly into camera space via M_inv
+            l_cam = cv2.perspectiveTransform(l_bev.reshape(-1, 1, 2), inverse_matrix).reshape(-1, 2)
+            r_cam = cv2.perspectiveTransform(r_bev.reshape(-1, 1, 2), inverse_matrix).reshape(-1, 2)
+            finite = np.isfinite(l_cam).all(axis=1) & np.isfinite(r_cam).all(axis=1)
+            # Keep only points below horizon (y > 0) and within reasonable camera range
+            in_front = finite & (l_cam[:, 1] >= 0) & (r_cam[:, 1] >= 0) & (l_cam[:, 1] <= h * 1.35) & (r_cam[:, 1] <= h * 1.35)
+            l_cam, r_cam = l_cam[in_front], r_cam[in_front]
+            if len(l_cam) >= 2:
+                cam_lane_overlay = np.zeros_like(camera_bgr)
+                cam_poly = np.vstack([l_cam, r_cam[::-1]]).astype(np.int32)
+                cv2.fillPoly(cam_lane_overlay, [cam_poly], (0, 125, 45))
+                for curve_c in (l_cam, r_cam):
+                    cv2.polylines(cam_lane_overlay, [curve_c.astype(np.int32)], False, (255, 220, 40), 3, cv2.LINE_AA)
+    elif left is not None and right is not None:
         y = np.arange(y_start, raw.shape[0])
         lx = np.clip(np.polyval(left, y), 0, raw.shape[1] - 1)
         rx = np.clip(np.polyval(right, y), 0, raw.shape[1] - 1)
@@ -141,8 +174,10 @@ def render_hud(camera_bgr, preprocessed, perception, command, inverse_matrix, sp
             cv2.rectangle(overlay, (bx, by), (bx + bw, by + bh), color, thickness)
             cv2.rectangle(enhanced_annotated, (bx, by), (bx + bw, by + bh), color, thickness)
 
-    h, w = camera_bgr.shape[:2]
     projected = cv2.warpPerspective(overlay, inverse_matrix, (w, h))
+    if cam_lane_overlay is not None:
+        # Combine direct-projected arc lane overlay with warped BEV hazard boxes
+        projected = cv2.max(projected, cam_lane_overlay)
     view = cv2.addWeighted(camera_bgr, 1.0, projected, 0.55, 0)
     view = cv2.resize(view, (HUD_W, HUD_H), interpolation=cv2.INTER_LINEAR)
 

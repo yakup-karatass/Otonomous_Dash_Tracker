@@ -281,7 +281,9 @@ class DividerClassifier:
         starts = np.flatnonzero(near_runs == 1)
         ends = np.flatnonzero(near_runs == -1)
         near_max_gap = max((int(b-a) for a,b in zip(starts,ends)), default=0)
-        near_solid = near_profile.mean() >= .80 and near_max_gap < self.min_gap_px
+        # Only declare near_solid when the near window spans >1 full dash (~6 m)
+        # so a single 4 m dash passing through a short valid strip cannot flicker SOLID.
+        near_solid = len(near_profile) >= 110 and near_profile.mean() >= .85 and near_max_gap < self.min_gap_px
 
         # 1) Explicit white -> black -> white internal dark-gap measurement,
         #    plus leading/trailing valid asphalt gaps for a single isolated dash.
@@ -347,11 +349,11 @@ class DividerClassifier:
     def update(self, mask, divider_poly, valid_mask=None):
         """Update asymmetric hysteresis voting buffer and return ('SOLID'|'DASHED', metrics)."""
         vote, metrics = self.analyze_frame(mask, divider_poly, valid_mask=valid_mask)
-        if vote != "DASHED":
+        if vote is None:
             # Unknown is not permission. Revoke stale DASHED immediately when
-            # current evidence is missing or solid, including after lighting loss.
+            # current evidence is missing (e.g. blank frame or lighting loss).
             self.reset()
-        if vote is not None:
+        else:
             self.votes.append(vote)
             n = len(self.votes)
             dashed_votes = sum(1 for v in self.votes if v == "DASHED")
@@ -367,8 +369,11 @@ class DividerClassifier:
                 ):
                     self.last_label = "DASHED"
             else:
-                # Switch back to conservative SOLID as soon as SOLID reaches majority.
-                if solid_votes > dashed_votes:
+                # Require majority SOLID and >=2 consecutive SOLID frames before
+                # reverting from DASHED, preventing single-frame SOLID glitches
+                # from wiping hysteresis and causing SOLID/DASHED flickering.
+                recent_solid = n >= 2 and all(v == "SOLID" for v in list(self.votes)[-2:])
+                if solid_votes > dashed_votes and recent_solid:
                     self.last_label = "SOLID"
 
         metrics["stable_label"] = self.last_label
@@ -450,6 +455,38 @@ class RoadModel:
         if np.count_nonzero(keep) < 3:
             keep = np.ones_like(Y, bool)
         return np.polyfit(v[keep], u[keep], 2)
+
+    def lane_arc_points_px(self, model, kl, kr, n_samples=100, max_forward_m=14.0):
+        """Exact concentric-arc (u, v) BEV polylines for left/right ego boundaries.
+
+        Avoids quadratic u(v) approximation error and horizontal clipping on
+        tight bends so GUI lane overlays align accurately with the painted road,
+        capped to a crisp ``max_forward_m`` visual lookahead ahead of the camera.
+        """
+        c = self.cal
+        far = self.near_m + c.bev_height * c.ym_per_pix
+        max_y = min(far, float(max_forward_m))
+        sigma = np.linspace(-min(3.0, self.near_m - 1.5), max_y * 1.15, n_samples)
+        Xl, Yl = self.line_points(model, kl, sigma)
+        Xr, Yr = self.line_points(model, kr, sigma)
+        # Keep only arc samples ahead of the camera up to the visual lookahead cap
+        keep = (Yl >= 1.8) & (Yr >= 1.8) & (Yl <= max_y) & (Yr <= max_y)
+        if np.count_nonzero(keep) < 2:
+            return None
+        ul, vl = self.to_pixels(Xl[keep], Yl[keep])
+        ur, vr = self.to_pixels(Xr[keep], Yr[keep])
+        # Stop if Y stops increasing along the arc (past 90 deg on a tight bend)
+        dy = np.diff(0.5 * (Yl[keep] + Yr[keep]))
+        turnback = np.flatnonzero(dy <= 0.0)
+        if len(turnback):
+            cut = int(turnback[0]) + 1
+            if cut >= 2:
+                ul, vl = ul[:cut], vl[:cut]
+                ur, vr = ur[:cut], vr[:cut]
+        return {
+            "left": np.column_stack((ul, vl)).astype(np.float32),
+            "right": np.column_stack((ur, vr)).astype(np.float32),
+        }
 
     def lateral(self, model, k, Y):
         """X of line k at forward distance Y (straight-line interpolation)."""

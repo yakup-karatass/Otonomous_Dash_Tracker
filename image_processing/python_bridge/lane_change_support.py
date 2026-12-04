@@ -36,7 +36,7 @@ def destination_assessment(frame, valid_mask, left, right, detector, color_frame
     mask[:40]=False
     mask[-60:]=False
     count=int(mask.sum())
-    if count<500 or np.count_nonzero(mask & (valid_mask>0))/count<.9:
+    if count<400 or np.count_nonzero(mask & (valid_mask>0))/count<.70:
         return dict(clear=False, blocked=False, blocker=None)
     # The known red car is ranged by the camera cue below; its stretched BEV
     # smear (vehicle_exclude) must not read as a second, generic vehicle.

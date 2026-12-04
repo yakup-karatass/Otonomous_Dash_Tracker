@@ -35,7 +35,7 @@ class ScenarioController:
     TAPE_CELL_M = 0.25
 
     def __init__(self, cruise_speed=0.5, lane_width=4.0, launch_distance=5.0, divider_evidence_offset_m=0.0,
-                 lead_memory_s=2.0, vehicle_rear_m=2.0, tape_ahead_m=11.88, max_dash_m=5.0):
+                 lead_memory_s=2.0, vehicle_rear_m=2.0, tape_ahead_m=10.5, max_dash_m=5.0):
         self.cruise = float(cruise_speed)
         self.lead_memory_s = float(lead_memory_s)
         self.vehicle_rear_m = float(vehicle_rear_m)
@@ -90,7 +90,7 @@ class ScenarioController:
     def tape_legal(self):
         """True when the divider from behind the rear bumper to the near field
         ahead was observed and contains no paint run longer than a dash."""
-        lo = int(math.floor((self.distance - self.vehicle_rear_m - .5) / self.TAPE_CELL_M))
+        lo = int(math.floor((self.distance - self.vehicle_rear_m) / self.TAPE_CELL_M))
         hi = int(math.ceil((self.distance + self.tape_ahead_m) / self.TAPE_CELL_M))
         # Runs are measured over their full length (a solid line ending just
         # inside the window is still a solid line), so scan from further back.
@@ -110,7 +110,7 @@ class ScenarioController:
                     longest = max(longest, run)
         total = max(1, hi - lo)
         cell = self.TAPE_CELL_M
-        return observed / total >= .85 and longest * cell <= self.max_dash_m and gaps * cell >= 2.0
+        return observed / total >= .80 and longest * cell <= self.max_dash_m and gaps * cell >= 2.0
 
     def remembered_lead(self, lead, detected, speed, now):
         """Lead range for speed limiting, bridging short detection dropouts.
@@ -206,7 +206,7 @@ class ScenarioController:
             self.transition(State.LANE_KEEP_SOLID, now)
         elif self.state == State.LANE_KEEP_SOLID and p.get('lead_vehicle_detected') and lead is not None and lead < 10:
             self.transition(State.FOLLOW_SLOW_VEHICLE, now)
-        elif self.state == State.FOLLOW_SLOW_VEHICLE and votes_ok(7) and crossing_legal and clearance:
+        elif self.state == State.FOLLOW_SLOW_VEHICLE and votes_ok(5) and crossing_legal and clearance:
             self.transition(State.OVERTAKE_LANE_CHANGE, now)
         elif (self.state == State.OVERTAKE_LANE_CHANGE and p.get('destination_blocker') == 'cone'
               and p.get('current_lane') != 'LEFT' and self.change_distance < 9.0):
@@ -268,7 +268,10 @@ class ScenarioController:
             # Pure pursuit follows a point 10m ahead. Blend the lane-change
             # reference at that future point, not at the rear axle; otherwise
             # an 18m blend acquires an extra lookahead-length lateral delay.
-            reference_u=min(1.,(self.change_distance+10.)/18.)
+            # Lead slightly more during overtaking so lateral pull-out starts
+            # decisively without hesitating behind the slower vehicle.
+            lead_ahead = 12.0 if self.state == State.OVERTAKE_LANE_CHANGE else 10.0
+            reference_u=min(1.,(self.change_distance+lead_ahead)/18.)
             blend = reference_u*reference_u*(3-2*reference_u)
             # The perception adapter must retain the source lane while changing;
             # target-lane confirmation is required before leaving this state.
@@ -292,7 +295,8 @@ class ScenarioController:
         if self.settle_until is not None and self.distance < self.settle_until and not changing:
             # Let steering settle after a lane change before full speed.
             target = min(target, .7 * self.cruise)
-        self.speed += max(-1.8*dt, min(1.0*dt, target - self.speed))
+        max_accel = 1.5 if self.state == State.OVERTAKE_LANE_CHANGE else 1.0
+        self.speed += max(-1.8*dt, min(max_accel*dt, target - self.speed))
         if target == 0 and self.speed < .01:
             self.speed = 0.
         curvature=p.get('path_curvature')
