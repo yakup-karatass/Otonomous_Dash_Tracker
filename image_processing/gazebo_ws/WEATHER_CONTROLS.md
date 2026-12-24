@@ -97,9 +97,8 @@ briefly lost lead keeps its remembered gap for 2 s in every state.
 Overtake authorization uses an odometry-integrated divider tape: the divider
 from behind the rear bumper to the near field ahead must have been observed and
 contain no paint run longer than a dash. Cells hidden by the red car are
-unknown, never gaps. See [weather fix verification](../../reports/WEATHER_FIX_VERIFICATION.md)
-for the Night/Foggy perception fixes and measured results, and the earlier
-[weather safety verification](../../reports/WEATHER_SAFETY_VERIFICATION.md).
+unknown, never gaps. The project report describes the Night/Foggy perception
+fixes and measured results.
 
 The first real night test found that a headlight pool could resemble a vehicle.
 The bumper check now requires straight-edge evidence while allowing tilted
@@ -180,8 +179,7 @@ python3 /workspace/image_processing/gazebo_ws/tools/check_weather_scenario.py --
 
 Run the ordinary Python regressions and `tools/check_scenario_callback.py` too.
 The latter checks that duplicate paused timestamps preserve FSM/control state.
-Measured evidence is saved under root `reports/weather_test/`, `weather_gui/`
-and `weather_full_run/`; see the root README for the latest results.
+The project report contains the measured results.
 
 ## Implementation files
 

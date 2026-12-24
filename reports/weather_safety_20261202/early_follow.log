@@ -1,9 +1,0 @@
-FOLLOW_SLOW_VEHICLE 
-Completed: False error: Start checker early in the solid-road following section
-Traceback (most recent call last):
-  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 163, in <module>
-    main()
-  File "/workspace/image_processing/gazebo_ws/tools/check_weather_safety.py", line 126, in main
-    assert s < 75, 'Start checker early in the solid-road following section'
-           ^^^^^^
-AssertionError: Start checker early in the solid-road following section

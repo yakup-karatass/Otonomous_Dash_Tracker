@@ -1,3 +1,0 @@
-........................................                                 [100%]
-40 passed in 1.87s
-Footprint geometry/replay overlap samples: 0

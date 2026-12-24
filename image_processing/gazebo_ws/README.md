@@ -18,7 +18,7 @@ by the launch, so there is no need to choose Python entry points manually.
 
 `tools/generate_oval.py` regenerates the road in the checked-in oval world while
 preserving its car and camera. Tests, calibration export, recording and live
-stream probes remain in `tools/`. Run results are kept in the root `reports/`.
+stream probes remain in `tools/`.
 
 ## Environment controls
 

@@ -25,5 +25,4 @@ Score the current pipeline (inside the project Docker image):
 python3 image_processing/gazebo_ws/tools/evaluate_dataset.py datasets/weather_groundtruth_20261202
 ```
 
-Before/after results are in `reports/WEATHER_FIX_VERIFICATION.md` and
-`reports/weather_fix_20261202/dataset_eval/`.
+Before/after results are in the project report.

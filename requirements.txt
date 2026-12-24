@@ -1,0 +1,7 @@
+# Python dependencies of the image processing pipeline (same as
+# image_processing/python_bridge/requirements.txt).
+# ROS 2 Jazzy, Gazebo Harmonic, cv_bridge and ros_gz_* are system packages
+# installed by the Docker image in image_processing/gazebo_ws/Dockerfile.
+# Recommended: run everything with ./start.sh (see README.md).
+numpy>=1.26,<2
+opencv-python>=4.6,<5

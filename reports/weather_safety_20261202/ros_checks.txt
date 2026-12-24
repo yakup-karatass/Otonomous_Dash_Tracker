@@ -1,8 +1,0 @@
-Weather braking/reacquisition preserves FSM, lane and geometry
-ROS callback and duplicate-timestamp state preservation passed, speed 0.0
-..
-----------------------------------------------------------------------
-Ran 2 tests in 0.000s
-
-OK
-3/3 pending-service shutdown checks passed

@@ -57,3 +57,17 @@ desktop.ini
 .env.local
 .env.*.local
 
+
+# --- Development notes and run logs (kept locally, not part of the project) ---
+reports/
+handover.md
+session.md
+Task_Handover.md
+Yakup_Handover.md
+Mehmet_Handover.md
+
+# --- Submission material (shipped in the submission zip, not in Git) ---
+presentation/
+*.pptx
+*.pdf
+*.zip

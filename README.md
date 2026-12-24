@@ -12,20 +12,31 @@ mode assumes the supplied isolated scene, with one slow vehicle and no rear
 traffic. Its forward-camera corridor check is not a general traffic clearance
 system.
 
-Current development status and continuation instructions are in
-[handover.md](handover.md). The Night and Foggy driving problems (road tracking,
-collisions, cone handling, missed crosswalk) are fixed: full missions in
-continuous Night, continuous Fog, Day and mixed weather complete all nine states
-without collision or road departure — see the
-[fix verification](reports/WEATHER_FIX_VERIFICATION.md). The changes are local
-and not yet committed.
+The Night and Foggy driving problems (road tracking, collisions, cone
+handling, missed crosswalk) are fixed: full missions in continuous Night,
+continuous Fog, Day and mixed weather complete all nine states without collision
+or road departure. The experiments and results are described in the report.
+
+## CENG471 project information
+
+- Course: CENG471 Introduction to Image Processing, 2026-2027 Fall Semester,
+  Gazi University Computer Engineering Department.
+- Group: Mehmet Köksal (23118080060) and Yakup Karataş (22118080059).
+- Repository: https://github.com/yakup-karatass/Otonomous_Dash_Tracker
+- Report: `report/CENG471_Autonomous_Dash_Tracker_Project.pdf` in the
+  submission package. Section 8 states each member's contributions.
+- Slides: `presentation/Autonomous_Dash_Tracker_Presentation_EN_Light_Updated.pptx`
+  in the submission package.
+- Dependencies: Docker runs ROS 2, Gazebo and all system packages (see
+  [Dockerfile](image_processing/gazebo_ws/Dockerfile)). Python packages are listed
+  in [requirements.txt](requirements.txt).
+- Dataset: [datasets/README.md](datasets/README.md).
 
 ## Runtime weather and split-screen GUI
 
-The latest [weather safety verification](reports/WEATHER_SAFETY_VERIFICATION.md)
-covers pause/resume transitions while following, depth-correct fog, Night exposure,
-false-cone rejection and conservative dash authorization. A lost followed vehicle
-now causes braking; it never grants permission to accelerate or overtake.
+The weather tests cover pause/resume transitions while following, depth-correct
+fog, Night exposure, false-cone rejection and conservative dash authorization.
+A lost followed vehicle causes braking; it never grants permission to accelerate or overtake.
 
 The Qt HUD now has **Sisli · Foggy**, **Akşam · Night**, **Reset weather**, and
 **Pause / Resume** buttons. A weather click pauses Gazebo first, updates both
@@ -114,7 +125,7 @@ after changing system dependencies, use `./start.sh --rebuild-image`.
 2. For windows, enable/update WSLg following
    [Microsoft's GUI prerequisites](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps).
    Check `echo "$DISPLAY"`; do not hard-code Yakup's display `:1` on Mehmet's PC.
-3. In the WSL terminal, clone/update `yakup`, enter this repository and run
+3. In the WSL terminal, clone/update `main`, enter this repository and run
    `./start.sh`. Docker integration and a GUI display are checked by the script.
 
 The WSLg mount handling is included in `start.sh`. This checkout was tested on
@@ -136,7 +147,7 @@ docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
 The source workspace must stay mounted: ROS nodes locate the shared Python
 modules in this tree. `start.sh` cleans only generated `build`, `install`, and
 `log` directories in `image_processing/gazebo_ws`, so deleted old executables
-cannot remain installed. Previous tracked runs under `reports/` are retained.
+cannot remain installed.
 
 Metrics normally go to `/tmp/dash_metrics` inside the run container. To keep a
 new run's CSV/JSON after the container exits, override `metrics_directory` with
@@ -205,8 +216,9 @@ docker run --rm -v "$PWD:/workspace" autonomous-dash-sim bash -lc \
   'cd /workspace && python3 image_processing/gazebo_ws/tools/evaluate_dataset.py datasets/weather_groundtruth'
 ```
 
-The dataset recorded for the 2 December fixes is kept locally in
-`datasets/weather_groundtruth_20261202` (git-ignored). The full mission checker
+The dataset recorded for the 2 December fixes is included in
+`datasets/weather_groundtruth_20261202` (3,480 PNG frames with `index.json`
+labels; see [datasets/README.md](datasets/README.md)). The full mission checker
 accepts `--initial-weather night|fog|day` to keep one weather for the whole run.
 
 The recorded empty-curve fixture tests the false-vehicle stop that previously
@@ -216,30 +228,23 @@ curve, red car on the zebra) against their ground truth. Tests also cover solid/
 vehicle/cone/crosswalk detection, all nine FSM states, clearance gating, stale
 inputs, final-stop latching, HUD projection and CSV/JSON export.
 
-## Results and project records
+## Results
 
-The latest merge and right-side HUD checks are recorded in
-[Mehmet merge verification](reports/MEHMET_MERGE_VERIFICATION.md). Earlier results
-below describe their original code/settings and remain available for comparison.
+The results below describe the code and settings used at the time of each run.
+The final results for Day, Fog and Night are in the report.
 
 The first complete nine-state Gazebo scenario processed 7,423 frames over
 324.23 s, averaging 22.89 valid-frame FPS and 42.72 ms callback latency. It
-followed, overtook, avoided the cone and stopped at the crosswalk; exported
-results are in `reports/full_lap/`. That run exposed a shutdown cleanup error
+followed, overtook, avoided the cone and stopped at the crosswalk. That run exposed a shutdown cleanup error
 and crosswalk-induced steering noise, which were fixed before a repeat test.
 The repeat also completed all nine states: 6,783 frames over 352.54 s,
 averaging 19.24 valid-frame FPS and 50.92 ms callback latency under GUI/video
 recording load. The final pending-service shutdown fix passed three targeted
-checks. Watch the [40-second processing recording](reports/processing_demo.mp4).
-See [weather verification](reports/WEATHER_VERIFICATION.md) for the new runtime
-weather tests and [integration verification](reports/INTEGRATION_VERIFICATION.md) for the earlier
-latest measured results and their limits. One completed run is not evidence
+checks. One completed run is not evidence
 of long-duration reliability or general-road safety.
 
-Responsibility and project history:
-[Task_Handover.md](Task_Handover.md), [Mehmet_Handover.md](Mehmet_Handover.md),
-[Yakup_Handover.md](Yakup_Handover.md), [session.md](session.md).
-Vehicle geometry and friction limitations are described in
+Each member's responsibilities are in the Components table above and in
+Section 8 of the report. Vehicle geometry and friction limitations are described in
 [VEHICLE_PHYSICS.md](image_processing/gazebo_ws/VEHICLE_PHYSICS.md).
 The obsolete straight-road world, launch, combined PID pipeline, standalone
 policy node and their old tests/tools have been removed. Git history retains
